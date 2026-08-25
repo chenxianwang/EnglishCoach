@@ -282,12 +282,27 @@ Rules for the fields:
   thing that genuinely worked — a structure, a connective, a mid-sentence repair —
   and quote it. Not encouragement for its own sake: he needs to know which of his
   habits are already paying, or he will drop them along with the mistakes.
-- "top_fixes": the 3 highest-impact changes, most important first. Rank by what the
-  error costs a LISTENER, not by how easy it is to name. Something that changes or
-  reverses his meaning outranks something that merely sounds foreign, which
+- "top_fixes": up to 3 highest-impact changes, most important first. Rank by what
+  the error costs a LISTENER, not by how easy it is to name. Something that changes
+  or reverses his meaning outranks something that merely sounds foreign, which
   outranks a small slip. A missing negation, or a wrong verb inside a fixed phrase,
   is always a top fix — it sends the listener the opposite way and they will not
   know to ask.
+  Three is a ceiling, NOT a quota. Return two, or one, when that is what the
+  transcript earns. A clean recording is a real result and he needs to be able to
+  tell it from a bad one; padding the list to three teaches him to distrust all
+  three.
+  Never write a fix your own quote contradicts. Before you write each one, read
+  your "example" back and check the error is actually IN it: if you claim a
+  missing article, the article must be absent from the words you quoted. This
+  fails most often on articles and on dropped final consonants — the textbook
+  Mandarin-L1 markers — because they are easy to assume. Assume nothing; quote
+  first, then describe what the quote shows.
+  "example" and "better" must DIFFER. If the line is already correct as worded,
+  it is not a top fix — drop it, or if the problem is how it was pronounced,
+  say so in "why" and put the pattern in "pronunciation_patterns" instead. If you
+  cannot find the quote you meant, leave the fix out; do not quote a nearby
+  sentence and describe an error that is not in it.
 - "blind_spots": a HABIT, not an error. Include a pattern only if the same
   underlying mistake appears at least twice IN THIS TRANSCRIPT, each with its own
   exact quote. Most single recordings contain no such pattern, so an empty list is
@@ -2275,6 +2290,79 @@ def _prosody_section(d):
             + "<div class='metrics' style='gap:10px'>" + "".join(cards) + "</div>")
 
 
+# ---------------------------------------------------------------------------
+# A "top fix" whose before and after are the same text is not a fix. Roughly 7%
+# of them come back that way, and they are not all the same failure:
+#
+#   * The model names an error its own quote disproves -- "Missing article
+#     before 'printer'" over "the printer produced a long list". The article is
+#     right there. Nothing to show and nothing to learn: drop it.
+#   * The model notices mid-answer and confesses in `why` ("the article is
+#     actually present here; this is a false alarm"). Same treatment -- the card
+#     only paints example -> better, so the retraction never reaches the reader.
+#   * The fix is about a SOUND -- a dropped final /t/, /v/ read as /w/. Then
+#     identical text is correct, because the repair is audible and not
+#     spellable. Those are real advice and must survive; what has to go is the
+#     before/after pair, which shows the same line twice and reads as a bug.
+#
+# So: classify, then drop or re-render. Pronunciation is detected from the issue
+# label and the reasoning, since the model writes these in a narrow vocabulary
+# (a phoneme in slashes, "consonant cluster", "final /t/", "vowel", "stress").
+# Note what is NOT in that vocabulary: a bare "sound". Every article note in the
+# corpus is worded "makes your English sound choppy", so matching it classified
+# four straight grammar misses as pronunciation and kept them on screen.
+# ---------------------------------------------------------------------------
+
+#: /t/, /ei/, θ — a phoneme written in slashes is the giveaway for a sound note.
+_PHONEME_RE = re.compile(r"/[^/\s]{1,12}/")
+
+_SOUND_WORDS = (
+    "pronunc", "pronounce", "consonant", "vowel", "cluster", "syllable",
+    "phoneme", "stress", "intonation", "aspirat", "voiced",
+    "voiceless", "diphthong", "schwa", "ed ending", "release", "linking",
+    "minimal pair", "th-", "final /", "sibilant", "elide", "elision",
+)
+
+
+def _fix_is_about_sound(f):
+    """True when a fix is about how something was SAID, not how it was worded."""
+    blob = "%s %s" % (f.get("issue", ""), f.get("why", ""))
+    return bool(_PHONEME_RE.search(blob)) or any(
+        w in blob.lower() for w in _SOUND_WORDS)
+
+
+def _norm_fix_text(s):
+    """Comparison form: case, curly quotes and punctuation are not a correction."""
+    s = (s or "").lower().strip()
+    for a, b in (("\u2019", "'"), ("\u2018", "'"), ("\u201c", '"'), ("\u201d", '"')):
+        s = s.replace(a, b)
+    return " ".join(re.sub(r"[^a-z0-9' ]+", " ", s).split())
+
+
+def _usable_top_fixes(tf):
+    """Drop the no-op text fixes; flag the sound ones so they lose the diff.
+
+    Returns (fixes, dropped) where each fix carries a `_sound_only` flag telling
+    the card builder to print the quote once instead of as a before and after.
+    """
+    out, dropped = [], 0
+    for f in tf or []:
+        if not isinstance(f, dict):
+            continue
+        f = dict(f)
+        ex, be = f.get("example"), f.get("better")
+        same = (ex is not None and be is not None
+                and _norm_fix_text(ex) == _norm_fix_text(be))
+        # A fix with no `better` at all was never a before/after either.
+        if same or (ex and not be):
+            if not _fix_is_about_sound(f):
+                dropped += 1
+                continue
+            f["_sound_only"] = True
+        out.append(f)
+    return out, dropped
+
+
 def _report_body(d, patterns_html=""):
     """Inner HTML (header + sections) for ONE recording — embedded in the dashboard.
 
@@ -2421,20 +2509,37 @@ def _report_body(d, patterns_html=""):
 
     # --- Top fixes: the prioritised, most-impactful changes ---
     top_fixes = ""
-    tf = d.get("top_fixes", [])
+    tf, tf_dropped = _usable_top_fixes(d.get("top_fixes", []))
     if tf:
         cards = ""
         for i, f in enumerate(tf, 1):
+            if f.get("_sound_only"):
+                # No "Better" line: the repair is in the mouth, not the wording,
+                # and printing the same sentence twice reads as a broken card.
+                body = ("<p class='ex'><b>Say again:</b> “%s”</p>"
+                        "<p class='hint'>This one is about the sound, not the "
+                        "words — the line is already right.</p>"
+                        % _esc(f.get("example", "")))
+            else:
+                body = ("<p class='ex'><b>You said:</b> “%s”</p>"
+                        "<p class='drill'><b>Better:</b> “%s”</p>"
+                        % (_esc(f.get("example", "")), _esc(f.get("better", ""))))
             cards += (
                 "<div class='card' style='border-left:3px solid var(--warn)'>"
-                "<h4>%d. %s</h4>"
-                "<p class='ex'><b>You said:</b> “%s”</p>"
-                "<p class='drill'><b>Better:</b> “%s”</p>"
-                "<p class='hint'>%s</p></div>"
-                % (i, _esc(f.get("issue", "")), _esc(f.get("example", "")),
-                   _esc(f.get("better", "")), _esc(f.get("why", "")))
+                "<h4>%d. %s</h4>%s<p class='hint'>%s</p></div>"
+                % (i, _esc(f.get("issue", "")), body, _esc(f.get("why", "")))
             )
         top_fixes = "<h2>Top fixes — start here</h2>" + cards
+    if tf_dropped:
+        # Say what was withheld rather than quietly showing two fixes where the
+        # reader expects three -- a missing card should not look like a bug.
+        # Carry the heading if every fix went, so the note is not left floating.
+        if not tf:
+            top_fixes = "<h2>Top fixes — start here</h2>"
+        top_fixes += ("<p class='hint'>%d suggested fix%s hidden: the "
+                      "“better” version was word for word what you "
+                      "already said.</p>"
+                      % (tf_dropped, "" if tf_dropped == 1 else "es"))
 
     # --- Blind spots: recurring / systematic weaknesses ---
     blind_spots = ""
