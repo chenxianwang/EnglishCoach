@@ -1342,15 +1342,26 @@ def read_azure_usage(library=None):
     return []
 
 
-def log_azure_usage(seconds, kind="analysis", library=None):
-    """Append one Azure call. Never raises — metering must not break scoring."""
+def log_azure_usage(seconds, kind="analysis", library=None, account=""):
+    """Append one Azure call. Never raises — metering must not break scoring.
+
+    `account` is the non-secret handle from `azure_account_id` — the last four
+    of the key that actually did the work. Once there is more than one Speech
+    resource in play, "how much audio this month" is the wrong question: each
+    resource carries its own allowance, and only a per-account figure can say
+    which one is nearly spent. Rows written before this existed carry no
+    account, and the summary reports them under "".
+    """
     try:
         seconds = float(seconds or 0)
         if seconds <= 0:
             return
         rows = read_azure_usage(library)
-        rows.append({"t": datetime.now().isoformat(timespec="seconds"),
-                     "sec": round(seconds, 2), "kind": kind})
+        row = {"t": datetime.now().isoformat(timespec="seconds"),
+               "sec": round(seconds, 2), "kind": kind}
+        if account:
+            row["acct"] = account
+        rows.append(row)
         p = usage_path(library)
         tmp = p + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -1390,7 +1401,7 @@ def azure_usage_summary(library=None, allowance_hours=0, month=None,
     month = month or date.today().strftime("%Y-%m")
     since = str(billing_since or "").strip()
     sec, billed, cost, full_cost = 0.0, 0.0, 0.0, 0.0
-    by_kind, seeded, calls = {}, False, 0
+    by_kind, by_account, seeded, calls = {}, {}, False, 0
     for r in rows:
         t = str(r.get("t", ""))
         if not t.startswith(month):
@@ -1411,10 +1422,13 @@ def azure_usage_summary(library=None, allowance_hours=0, month=None,
             billed += b
             cost += this
         by_kind[k] = round(by_kind.get(k, 0) + s, 1)
+        a = r.get("acct") or ""
+        by_account[a] = round(by_account.get(a, 0) + s, 1)
         seeded = seeded or bool(r.get("seeded"))
     hours = sec / 3600.0
     out = {"month": month, "seconds": round(sec, 1), "hours": round(hours, 2),
-           "by_kind": by_kind, "seeded": seeded, "calls": calls,
+           "by_kind": by_kind, "by_account": by_account,
+           "seeded": seeded, "calls": calls,
            "allowance_hours": allowance_hours or 0,
            "billed_hours": round(billed / 3600.0, 2),
            "cost_usd": round(cost, 2),
@@ -1434,6 +1448,195 @@ def azure_usage_summary(library=None, allowance_hours=0, month=None,
         days = calendar.monthrange(today.year, today.month)[1]
         out["pace_usd"] = round(full_cost * days / today.day, 2)
     return out
+
+
+# ---------------------------------------------------------------------------
+# Azure accounts — a primary and any number of backups, tried in order.
+#
+# One Speech resource is one monthly allowance, and a free (F0) one runs out
+# with no warning: Azure publishes no "quota remaining" API, so the first sign
+# is a refusal in the middle of a recording you have already made. A second
+# resource turns that dead end into a pause. Accounts are tried in order, and
+# one Azure has just refused is stood down for a while rather than re-tried on
+# every call — otherwise every request pays a full refusal round trip before it
+# reaches the account that works.
+# ---------------------------------------------------------------------------
+
+#: Settings shared with the web UI. Outside the repo, because it holds keys.
+AZURE_CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".english_coach.json")
+
+#: Stand-down bookkeeping, beside the usage ledger in the library. Holds
+#: account ids — the last four of a key — and timestamps. Never a whole key.
+STANDDOWN_FILE = "azure_standdown.json"
+
+#: How long a refused account sits out, by what the refusal was.
+#: Deliberately bounded. A free tier's quota resets monthly, so standing the
+#: account down until the 1st would be tidier — but the same "Quota exceeded"
+#: comes back for hours after a tier change, while Azure's nodes disagree about
+#: which tier the resource is on (measured 2026-08-10 as an exact 50/50
+#: alternation). Writing off a working resource for three weeks over that is
+#: much the worse mistake, and any success clears the stand-down instantly, so
+#: guessing short costs one wasted round trip.
+AZURE_STANDDOWN_SEC = {"quota": 3 * 3600, "auth": 24 * 3600, "other": 900}
+
+#: What Azure says when the resource is spent or throttled, and when the key
+#: itself is wrong. Matched on words only, never on a bare 401/403/429: Azure
+#: appends a hex SessionId to every detail string and those digits turn up in
+#: it by chance. Quota is tested first because a spent free resource is refused
+#: with 403 *Forbidden* — reading that as an auth failure would stand a
+#: perfectly good account down for a day and tell him his key was wrong.
+_AZURE_QUOTA_WORDS = ("quota", "exceeded", "too many requests",
+                      "toomanyrequests", "throttl", "rate limit")
+_AZURE_AUTH_WORDS = ("authentication error", "authenticationfailure",
+                     "forbidden", "invalid subscription", "unauthorized",
+                     "expired")
+
+
+def azure_account_id(key):
+    """A stable, non-secret handle for one account: the last four of its key.
+
+    This is what goes in the usage ledger and the stand-down file. Both sit on
+    disk in plain text and get read by people; a whole key must never reach
+    either, and four characters is enough to tell two resources apart.
+    """
+    k = (key or "").strip()
+    return k[-4:] if len(k) >= 4 else "?"
+
+
+def _azure_saved_config():
+    """The settings file shared with the web UI. {} when it isn't there."""
+    try:
+        with open(AZURE_CONFIG_PATH, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:                                  # noqa: BLE001
+        return {}
+
+
+def azure_accounts():
+    """Every Speech resource this install can use, best first.
+
+    Merged from three places: the environment (AZURE_SPEECH_KEY, then
+    AZURE_SPEECH_KEY_2, _3 …), the matching azure_key / azure_key_2 … entries
+    in the settings file, and an `azure_accounts` list there for anyone who
+    wants to name them. De-duplicated on the key itself, so the ordinary case —
+    the web app copying the saved key into the environment before calling —
+    stays one account rather than the same one twice.
+    """
+    cfg = _azure_saved_config()
+    found = []
+
+    def add(key, region, label):
+        key = (key or "").strip()
+        if key:
+            found.append({"key": key,
+                          "region": (region or "").strip() or "eastus",
+                          "label": label})
+
+    add(os.environ.get("AZURE_SPEECH_KEY"),
+        os.environ.get("AZURE_SPEECH_REGION"), "primary")
+    add(cfg.get("azure_key"), cfg.get("azure_region"), "primary")
+    for n in range(2, 6):
+        add(os.environ.get("AZURE_SPEECH_KEY_%d" % n),
+            os.environ.get("AZURE_SPEECH_REGION_%d" % n), "backup %d" % (n - 1))
+        add(cfg.get("azure_key_%d" % n), cfg.get("azure_region_%d" % n),
+            "backup %d" % (n - 1))
+    for i, a in enumerate(cfg.get("azure_accounts") or [], 1):
+        if isinstance(a, dict):
+            add(a.get("key"), a.get("region"),
+                str(a.get("label") or "").strip() or "account %d" % i)
+
+    out, seen = [], set()
+    for a in found:
+        if a["key"] in seen:
+            continue
+        seen.add(a["key"])
+        a["id"] = azure_account_id(a["key"])
+        out.append(a)
+    return out
+
+
+def standdown_path(library=None):
+    return os.path.join(library or library_dir(), STANDDOWN_FILE)
+
+
+def read_azure_standdown(library=None):
+    """Which accounts are sitting out, and until when.
+
+    {} on any problem at all: a stand-down is an optimisation, never a reason
+    to refuse to try.
+    """
+    try:
+        with open(standdown_path(library), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:                                  # noqa: BLE001
+        return {}
+
+
+def _write_azure_standdown(state, library=None):
+    try:
+        p = standdown_path(library)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        tmp = p + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, p)
+    except Exception:                                  # noqa: BLE001
+        pass
+
+
+def azure_standing_down(acct, state=None, now=None, library=None):
+    """Seconds this account still has to sit out, or 0 if it is ready."""
+    state = read_azure_standdown(library) if state is None else state
+    row = state.get(acct["id"] if isinstance(acct, dict) else acct)
+    if not isinstance(row, dict):
+        return 0
+    try:
+        until = datetime.fromisoformat(row.get("until") or "")
+    except (TypeError, ValueError):
+        return 0
+    left = (until - (now or datetime.now())).total_seconds()
+    return int(left) if left > 0 else 0
+
+
+def azure_fault_kind(fault):
+    """Why Azure refused: 'quota', 'auth' or 'other'."""
+    fault = fault or {}
+    blob = ("%s %s" % (fault.get("code") or "",
+                       fault.get("detail") or "")).lower()
+    if any(w in blob for w in _AZURE_QUOTA_WORDS):
+        return "quota"
+    if any(w in blob for w in _AZURE_AUTH_WORDS):
+        return "auth"
+    return "other"
+
+
+def note_azure_refusal(acct, fault, library=None, now=None):
+    """Stand an account down after Azure refused it. Returns the kind."""
+    kind = azure_fault_kind(fault)
+    secs = AZURE_STANDDOWN_SEC.get(kind, AZURE_STANDDOWN_SEC["other"])
+    state = read_azure_standdown(library)
+    state[acct["id"]] = {
+        "until": ((now or datetime.now()) + timedelta(seconds=secs)
+                  ).isoformat(timespec="seconds"),
+        "kind": kind,
+        "label": acct.get("label", ""),
+        "region": acct.get("region", ""),
+        # The message, not the key: this file is meant to be readable.
+        "detail": str((fault or {}).get("detail")
+                      or (fault or {}).get("code") or "")[:200],
+    }
+    _write_azure_standdown(state, library)
+    return kind
+
+
+def clear_azure_standdown(acct, library=None):
+    """An account that just worked is not standing down, whatever we thought."""
+    state = read_azure_standdown(library)
+    k = acct["id"] if isinstance(acct, dict) else acct
+    if state.pop(k, None) is not None:
+        _write_azure_standdown(state, library)
 
 
 def azure_pronunciation(audio_path, reference_text, progress=lambda m: None,
@@ -1461,13 +1664,19 @@ def azure_pronunciation(audio_path, reference_text, progress=lambda m: None,
     because prosody / syllable / spoken-phoneme / IPA-name features are en-US
     only — so keeping stories on en-US preserves rhythm & monotone feedback.
 
-    Requires env vars AZURE_SPEECH_KEY and AZURE_SPEECH_REGION, plus
-    `pip install azure-cognitiveservices-speech`.
+    Needs at least one Speech resource — see `azure_accounts` for the places
+    they can be configured — plus `pip install azure-cognitiveservices-speech`.
+    When more than one is set up they are tried in order, so a resource that
+    has spent its monthly allowance costs one round trip rather than the whole
+    session.
     """
     import azure.cognitiveservices.speech as speechsdk
 
-    key = os.environ["AZURE_SPEECH_KEY"]
-    region = os.environ["AZURE_SPEECH_REGION"]
+    accounts = azure_accounts()
+    if not accounts:
+        # The same failure this raised when it read os.environ[...] directly,
+        # so callers keying on it keep working.
+        raise KeyError("AZURE_SPEECH_KEY")
     wav = _to_wav_16k_mono(audio_path)
     # Measured here rather than at each call site — this is the one place every
     # caller (analysis, single-word practice, reading, the phoneme backfill)
@@ -1475,8 +1684,6 @@ def azure_pronunciation(audio_path, reference_text, progress=lambda m: None,
     # transcribed something. A refused request is never billed, so metering
     # before the attempt overstated usage every time one failed.
     audio_sec = _wav_seconds(wav)
-
-    speech_config = speechsdk.SpeechConfig(subscription=key, region=region)
 
     pa_config = speechsdk.PronunciationAssessmentConfig(
         reference_text=reference_text,
@@ -1633,17 +1840,15 @@ def azure_pronunciation(audio_path, reference_text, progress=lambda m: None,
         return next((c for c in cancels
                      if c["reason"] != "CancellationReason.EndOfStream"), None)
 
-    def _permanent(fault):
-        """Refusals no retry can fix, because the credentials are wrong.
+    # Which accounts to try, and in what order. One Azure refused recently
+    # sits out — but if every account is sitting out, try them all anyway: a
+    # stale stand-down must never be the thing that stops the app working, and
+    # the refusal it is guessing about may well have passed.
+    order = ([a for a in accounts if not azure_standing_down(a)] or accounts)
 
-        Matched on the message text only, never on a bare "401"/"403": Azure
-        appends a hex SessionId to every detail string, and those digits turn
-        up in it by chance.
-        """
-        blob = (fault.get("detail") or "").lower()
-        return ("authentication error" in blob or "forbidden" in blob
-                or "invalid subscription" in blob)
-
+    # One quick pass over every account before any patient retrying, then the
+    # patient passes.
+    #
     # Retry a refusal, because a refusal is often not about this request.
     # Changing a resource's pricing tier propagates across Azure's nodes over
     # minutes to hours, and while it does, the same key alternates between
@@ -1653,18 +1858,34 @@ def azure_pronunciation(audio_path, reference_text, progress=lambda m: None,
     # working app; without it half of every session fails for no reason the
     # user can act on.
     #
+    # But a refusal is more often still about the *account* — a spent monthly
+    # allowance is refused every time, patiently or not — and that is the whole
+    # reason to keep a second resource. So the second key gets its first try
+    # before the first key gets its second: trying B once beats retrying A
+    # three times. Only when every account has refused is it worth waiting out
+    # a transient. With a single account configured this is exactly the three
+    # attempts it has always been.
+    #
     # Retrying a genuine quota exhaustion is harmless: Azure refuses without
     # transcribing, so nothing is billed and nothing is logged, and the user
     # still gets the real reason after the last attempt.
-    for attempt in range(3):
+    plan = [(a, 0) for a in order] + [(a, n) for n in (1, 2) for a in order]
+
+    used, faults, dead = None, {}, set()
+    for idx, (acct, attempt) in enumerate(plan):
+        if acct["id"] in dead:
+            continue          # its key is wrong; another go will not fix that
         words.clear(); nomatch.clear(); timings.clear()
         skipped.clear(); done.clear(); cancel.clear()
         prosody_errs.clear()
         for v in acc.values():
             v[0] = v[1] = 0.0
 
-        # Both are rebuilt per attempt: an AudioConfig is consumed by the
-        # recognition it feeds and does not rewind for a second one.
+        # All three are rebuilt per attempt: an AudioConfig is consumed by the
+        # recognition it feeds and does not rewind for a second one, and the
+        # SpeechConfig carries the key, which is the thing that changes here.
+        speech_config = speechsdk.SpeechConfig(subscription=acct["key"],
+                                               region=acct["region"])
         recognizer = speechsdk.SpeechRecognizer(
             speech_config=speech_config,
             audio_config=speechsdk.audio.AudioConfig(filename=wav),
@@ -1680,14 +1901,31 @@ def azure_pronunciation(audio_path, reference_text, progress=lambda m: None,
             time.sleep(0.3)
         recognizer.stop_continuous_recognition()
 
-        _f = _fault_of(cancel)
-        if words or not _f or _permanent(_f) or attempt == 2:
+        if words:
+            used = acct
             break
-        progress("Azure refused that attempt — retrying…")
-        time.sleep(1.0 + attempt)
+        _f = _fault_of(cancel)
+        if not _f:
+            break             # Azure heard nothing. No other key hears it better.
+        faults[acct["id"]] = _f
+        if note_azure_refusal(acct, _f) == "auth":
+            dead.add(acct["id"])
+        nxt = next((p for p in plan[idx + 1:] if p[0]["id"] not in dead), None)
+        if not nxt:
+            break
+        if nxt[0]["id"] != acct["id"]:
+            progress("Azure refused the %s account — trying the %s one…"
+                     % (acct["label"], nxt[0]["label"]))
+        else:
+            progress("Azure refused that attempt — retrying…")
+        # Wait only when moving on to a patient pass. Switching account is
+        # itself the remedy, and pausing between two keys just adds delay.
+        if nxt[1] > attempt:
+            time.sleep(1.0 + attempt)
 
-    if words:
-        log_azure_usage(audio_sec, kind=usage_kind)
+    if words and used:
+        clear_azure_standdown(used)
+        log_azure_usage(audio_sec, kind=usage_kind, account=used["id"])
 
     # always report the full six Azure categories (0 when none)
     error_counts = {k: 0 for k in AZURE_ERROR_KEYS}
@@ -1730,7 +1968,28 @@ def azure_pronunciation(audio_path, reference_text, progress=lambda m: None,
                         % (" — ".join(bits) or fault["reason"]))
         progress("⚠️ Azure cancelled: %s" % (fault["code"] or fault["reason"]))
 
+    # Say when the score came from somewhere other than the first choice. Two
+    # resources can sit on different tiers and different regions, and a number
+    # is only comparable to the ones beside it if it was measured the same way.
+    if used and order and used["id"] != order[0]["id"]:
+        why = faults.get(order[0]["id"]) or {}
+        warnings.append(
+            "The %s Azure account (…%s) refused: %s — scored on the %s account "
+            "(…%s) instead."
+            % (order[0]["label"], order[0]["id"],
+               str(why.get("detail") or why.get("code") or "no reason given")[:140],
+               used["label"], used["id"]))
+        progress("Scored on the %s Azure account (…%s)." % (used["label"], used["id"]))
+    if not words and len(faults) > 1:
+        warnings.append(
+            "All %d Azure accounts refused: %s"
+            % (len(faults), "; ".join(
+                "…%s %s" % (i, str(f.get("detail") or f.get("code") or "")[:90])
+                for i, f in faults.items())))
+
     out = {
+        "account": (used or {}).get("label"),
+        "account_id": (used or {}).get("id"),
         "azure_fault": fault if not words else None,
         "no_speech": bool(nomatch) and not words and not fault,
         "pron_score": mean("pron"),

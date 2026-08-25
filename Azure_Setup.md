@@ -33,6 +33,31 @@ export AZURE_SPEECH_REGION=eastus
 pip install azure-cognitiveservices-speech faster-whisper anthropic
 ```
 
+## 4b. (Optional) A second resource, for when the first runs out
+A Free F0 resource gets a fixed number of audio hours a month, and Azure
+publishes no endpoint that reports how many are left — so the first sign you
+have spent them is a refusal in the middle of a recording you have already
+made.
+
+Create a second Speech resource (any subscription, any region) and give the app
+its key as well. It is tried automatically whenever the first one is refused:
+
+```bash
+export AZURE_SPEECH_KEY_2=your_second_key
+export AZURE_SPEECH_REGION_2=eastus
+```
+
+Or save it in the web app's **Setting Panel → Backup Azure key**, which writes
+it to `~/.english_coach.json` outside the project. `AZURE_SPEECH_KEY_3` and up
+work too, and the panel lists every account with whether it is ready.
+
+A refused resource is skipped for a few hours rather than re-tried on every
+call, and is put back the moment it works again, so a spent allowance costs one
+round trip rather than one per recording. The report names the account that
+produced each score, and the usage meter breaks the month's audio down by
+account — with two allowances in play, one combined total cannot tell you which
+one is nearly gone.
+
 ## 5. Run the real pronunciation assessment
 Read a script aloud, save the script as `script.txt`, then:
 ```bash

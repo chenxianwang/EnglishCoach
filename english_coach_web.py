@@ -471,6 +471,12 @@ def _persist_keys_from_form(form):
     cfg = load_config()
     azure_key = form.get("azure_key", "").strip() or os.environ.get("AZURE_SPEECH_KEY") or cfg.get("azure_key", "")
     azure_region = form.get("azure_region", "").strip() or cfg.get("azure_region", "eastus")
+    # A second Speech resource, used automatically when the first is refused.
+    # Azure has no quota-remaining API, so a spent free tier is only ever
+    # discovered by being turned away mid-recording; this is what turns that
+    # into a pause instead of a lost session.
+    azure_key_2 = form.get("azure_key_2", "").strip() or os.environ.get("AZURE_SPEECH_KEY_2") or cfg.get("azure_key_2", "")
+    azure_region_2 = form.get("azure_region_2", "").strip() or cfg.get("azure_region_2", "eastus")
     anthropic_key = form.get("anthropic_key", "").strip() or os.environ.get("ANTHROPIC_API_KEY") or cfg.get("anthropic_key", "")
     deepseek_key = form.get("deepseek_key", "").strip() or os.environ.get("DEEPSEEK_API_KEY") or cfg.get("deepseek_key", "")
     kimi_key = form.get("kimi_key", "").strip() or os.environ.get("KIMI_API_KEY") or cfg.get("kimi_key", "")
@@ -478,6 +484,10 @@ def _persist_keys_from_form(form):
         os.environ["AZURE_SPEECH_KEY"] = azure_key
     if azure_region:
         os.environ["AZURE_SPEECH_REGION"] = azure_region
+    if azure_key_2:
+        os.environ["AZURE_SPEECH_KEY_2"] = azure_key_2
+    if azure_region_2:
+        os.environ["AZURE_SPEECH_REGION_2"] = azure_region_2
     if anthropic_key:
         os.environ["ANTHROPIC_API_KEY"] = anthropic_key
     if deepseek_key:
@@ -487,6 +497,7 @@ def _persist_keys_from_form(form):
     # a DeepSeek key present means "use DeepSeek"; llm_analyze auto-detects
     os.environ["LLM_PROVIDER"] = "deepseek" if deepseek_key else "anthropic"
     keys = {"azure_key": azure_key, "azure_region": azure_region,
+            "azure_key_2": azure_key_2, "azure_region_2": azure_region_2,
             "anthropic_key": anthropic_key, "deepseek_key": deepseek_key,
             "kimi_key": kimi_key}
     # Not a key, but it lives with them: the monthly Azure allowance the usage
@@ -609,6 +620,42 @@ def _prompt_form(name, cfg):
            html.escape(custom or getattr(ec, spec["default"]))))
 
 
+def _azure_accounts_note():
+    """One line per Speech resource: is it ready, or sitting out and why.
+
+    The stand-down is invisible otherwise, and an invisible one looks exactly
+    like a key that stopped working — this is the panel where he would come to
+    find out which.
+    """
+    try:
+        accts = ec.azure_accounts()
+        state = ec.read_azure_standdown()
+    except Exception:                                  # noqa: BLE001
+        return ""
+    if not accts:
+        return ("<p class='hint' style='margin:6px 0 0'>No Azure account set "
+                "yet — pronunciation scoring is off.</p>")
+    rows = []
+    for a in accts:
+        left = ec.azure_standing_down(a, state)
+        if not left:
+            rows.append("✓ %s (…%s, %s) — ready"
+                        % (html.escape(a["label"]), html.escape(a["id"]),
+                           html.escape(a["region"])))
+            continue
+        r = state.get(a["id"], {})
+        mins = max(1, int(round(left / 60.0)))
+        rows.append("⏸ %s (…%s, %s) — standing down for %s (%s)"
+                    % (html.escape(a["label"]), html.escape(a["id"]),
+                       html.escape(a["region"]),
+                       "%d min" % mins if mins < 90 else "%.1f h" % (left / 3600.0),
+                       html.escape(str(r.get("kind") or "refused"))))
+    return ("<p class='hint' style='margin:6px 0 0'>%s<br><span "
+            "style='opacity:.75'>Tried in this order; a refused account is "
+            "skipped for a while and put back the moment it works "
+            "again.</span></p>" % "<br>".join(rows))
+
+
 def _settings_panel(msg="", active=""):
     """The Setting Panel — API keys and related config, split out of the
     analysis form so a key can be saved without uploading a recording.
@@ -620,6 +667,8 @@ def _settings_panel(msg="", active=""):
     cfg = load_config()
     akey = os.environ.get("AZURE_SPEECH_KEY") or cfg.get("azure_key", "")
     aregion = os.environ.get("AZURE_SPEECH_REGION") or cfg.get("azure_region", "eastus")
+    akey2 = os.environ.get("AZURE_SPEECH_KEY_2") or cfg.get("azure_key_2", "")
+    aregion2 = os.environ.get("AZURE_SPEECH_REGION_2") or cfg.get("azure_region_2", "eastus")
     ankey = os.environ.get("ANTHROPIC_API_KEY") or cfg.get("anthropic_key", "")
     dkey = os.environ.get("DEEPSEEK_API_KEY") or cfg.get("deepseek_key", "")
     kkey = os.environ.get("KIMI_API_KEY") or cfg.get("kimi_key", "")
@@ -641,7 +690,15 @@ def _settings_panel(msg="", active=""):
           <label>Azure key <span class='hint'>· pronunciation scoring</span>
             <input type='password' name='azure_key' placeholder="%s" style='width:100%%'></label><br>
           <label style='display:block;margin-top:6px'>Azure region
-            <input type='text' name='azure_region' value='%s'></label><br>
+            <input type='text' name='azure_region' value='%s'></label>
+          <label style='display:block;margin-top:6px'>Backup Azure key
+            <span class='hint'>· optional · used automatically when the first
+              one is refused</span>
+            <input type='password' name='azure_key_2' placeholder="%s" style='width:100%%'></label>
+          <label style='display:block;margin-top:6px'>Backup Azure region
+            <input type='text' name='azure_region_2' value='%s'></label>
+          %s
+          <br>
           <label style='display:block;margin-top:6px'>Monthly audio allowance
             <input type='number' name='azure_allowance_hours' value='%s' min='0' step='0.5'
               style='width:90px'> hours</label>
@@ -696,7 +753,8 @@ def _settings_panel(msg="", active=""):
       %s
       <p class='hint' style='margin-top:16px'><a href='/logout' style='color:var(--accent)'>Log out</a></p>
     </section>
-    """ % (note, ph(akey), aregion, cfg.get("azure_allowance_hours", 5),
+    """ % (note, ph(akey), aregion, ph(akey2), aregion2,
+           _azure_accounts_note(), cfg.get("azure_allowance_hours", 5),
            html.escape(str(cfg.get("azure_billing_since", "")), quote=True),
            ph(dkey), ph(ankey), ph(kkey), prompt_forms, storage,
            ec._backup_card()))
@@ -1689,10 +1747,13 @@ def practice():
     cfg = load_config()
     key = os.environ.get("AZURE_SPEECH_KEY") or cfg.get("azure_key", "")
     region = os.environ.get("AZURE_SPEECH_REGION") or cfg.get("azure_region", "eastus")
-    if not key:
+    if key:
+        os.environ["AZURE_SPEECH_KEY"] = key
+        os.environ["AZURE_SPEECH_REGION"] = region
+    # Asked of english_coach rather than of `key`, because a backup resource
+    # alone is enough to score with and this is the only gate in front of it.
+    if not ec.azure_accounts():
         return jsonify(error="No Azure key set — run an analysis once to save it.")
-    os.environ["AZURE_SPEECH_KEY"] = key
-    os.environ["AZURE_SPEECH_REGION"] = region
     tmp = os.path.join(tempfile.gettempdir(), "practice_" + uuid.uuid4().hex[:6] + ".webm")
     f.save(tmp)
     if os.path.getsize(tmp) < 1200:
