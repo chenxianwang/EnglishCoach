@@ -2607,6 +2607,103 @@ _DASHBOARD_CSS = """
            border-radius:999px;background:#1f3542;color:var(--mut);margin-left:8px}
   .esbadge.exact{background:rgba(67,197,158,.18);color:var(--good)}
   .hint{color:var(--mut);font-weight:400;font-size:13px}
+  /* Surrounding vocabulary -> Image & essay. A handful of words you have met
+     but never used, drawn into one scene and written into one short piece.
+     The picture and the prose are two views of the same moment on purpose:
+     eight unrelated stems are eight things to remember, one photograph being
+     taken badly is one. */
+  .esy{background:var(--card);border:1px solid var(--line);border-radius:12px;
+       padding:18px 20px;margin:14px 0}
+  .esy h3{margin:0 0 4px;font-size:22px;color:var(--ink)}
+  .esy-words{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+  .esy-words b{background:var(--surface2);color:var(--seafoam);border:1px solid var(--line);
+       border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;
+       font-family:ui-monospace,Menlo,monospace}
+  /* The scene is drawn at a fixed width because its labels are set in absolute
+     type -- shrink it to a phone and they become unreadable, so it scrolls
+     inside its own box instead of squashing. */
+  .esy-scene{overflow-x:auto;background:var(--panel);border:1px solid var(--line);
+       border-radius:10px;padding:6px}
+  .esy-scene svg{display:block;width:100%;min-width:680px;height:auto}
+  .esy-cap{color:var(--mut);font-size:13px;line-height:1.6;margin:8px 0 18px}
+  .esy-prose{max-width:62ch;line-height:1.72}
+  .esy-prose p{margin:0 0 14px}
+  .esy-prose p.said{padding-left:18px;color:var(--mut);font-style:italic}
+  .esy-prose .ew{color:var(--accent);font-weight:600}
+  .esy-map{margin-top:20px;border-top:1px solid var(--line)}
+  .esy-map .row{display:grid;grid-template-columns:9.5rem 1fr;gap:4px 18px;padding:12px 0;
+       border-bottom:1px solid var(--line);align-items:baseline}
+  .esy-map .row p{margin:0}
+  .esy-map .stem{font-family:ui-monospace,Menlo,monospace;color:var(--accent);
+       font-size:16px;font-weight:600}
+  .esy-map .stem i{color:var(--mut);font-size:12px;font-style:normal;font-weight:400}
+  .esy-map .fam{grid-column:2;color:var(--mut);font-size:13px;line-height:1.7;
+       font-family:ui-monospace,Menlo,monospace}
+  @media(max-width:640px){.esy-map .row{grid-template-columns:1fr}
+       .esy-map .fam{grid-column:1}}
+  /* The shelf. Pieces are long -- a drawing, seven paragraphs and eight notes
+     each -- so past the first one they cannot all be on screen at once. The
+     index is thumbnails; the reader shows exactly one. */
+  .esy-index{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
+       gap:14px;margin-top:12px}
+  .esy-tile{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);
+       background:var(--card);border:1px solid var(--line);border-radius:12px;
+       padding:10px;cursor:pointer;margin:0}
+  .esy-tile:hover,.esy-tile:focus-visible{border-color:var(--accent)}
+  /* The thumbnail is for recognising a piece you have already read, not for
+     reading -- the labels go illegible at this size and that is fine. It is
+     also inert: the click belongs to the tile. */
+  .esy-thumb{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+       overflow:hidden}
+  .esy-thumb svg{display:block;width:100%;height:auto;pointer-events:none}
+  .esy-tt{font-size:17px;font-weight:700;margin:10px 0 2px;line-height:1.3}
+  .esy-words.mini{gap:4px;margin:8px 0 0}
+  .esy-words.mini b{font-size:11px;padding:2px 7px}
+  .esy-words.mini b.rest{background:none;border-color:transparent;color:var(--mut)}
+  /* Finished pieces. A piece you have read aloud and can name the labels off
+     is work done, not rubbish -- so it gets marked rather than removed, and
+     hidden by default so what is left on the shelf is what is left to do.
+     The mark sits in the thumbnail's corner: the one part of a tile whose
+     position doesn't move when a piece has four chips instead of nine. */
+  .esy-cell{position:relative}
+  .esy-done{position:absolute;top:17px;right:17px;font:inherit;font-size:11px;
+       letter-spacing:.04em;padding:3px 9px;border-radius:999px;cursor:pointer;
+       background:rgba(10,17,25,.82);border:1px solid var(--line);color:var(--mut);
+       backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+  .esy-done:hover,.esy-done:focus-visible{border-color:var(--accent);color:var(--ink)}
+  .esy-done.on{color:var(--good);border-color:#2c4a41}
+  /* Dimmed, not greyed out: when you do go looking through the finished ones
+     you still need to recognise the drawing. Hover brings it fully back. */
+  .esy-cell.done .esy-tile{opacity:.52}
+  .esy-cell.done:hover .esy-tile{opacity:1}
+  .esy-cell .dn{color:var(--good);font-weight:700}
+  /* Extra vocabulary -- a table, because this list is long and gets longer
+     with every piece, and the job here is deciding about a word rather than
+     reading about it. The sentence is the widest column on purpose: it is the
+     whole of the evidence for keeping a word or waving it through. */
+  .xv-table{table-layout:auto}
+  .xv-table td{vertical-align:top}
+  .xv-table td:first-child{white-space:nowrap}
+  .xv-band{white-space:nowrap;color:var(--mut);font-size:12px}
+  .xv-line{line-height:1.6;color:var(--ink);font-style:italic;min-width:22rem}
+  .xv-line b.ew{color:var(--accent);font-weight:700;font-style:normal}
+  .xv-line .esy-hit{font-style:normal;margin-left:2px}
+  .xv-bands{display:flex;gap:8px;flex-wrap:wrap;margin:0 2px 8px}
+  .xv-copy{display:block;width:100%;margin-top:6px;font-family:ui-monospace,Menlo,monospace;
+       font-size:12px;line-height:1.5}
+  .xv-bands .bd{font-size:9px;vertical-align:1px}
+  .bd.b0{color:var(--warn)}
+  .bd.b1{color:var(--accent)}
+  .bd.b2{color:var(--good)}
+  /* An on chip is filled with the accent, so the band dot would be accent on
+     accent and the count would keep its dim grey. Both take the chip's own
+     text colour instead -- must stay after the three rules above. */
+  .xv-bands .btn.active .bd,.xv-bands .btn.active .hint{color:inherit}
+  @media(max-width:720px){.xv-line{min-width:0}}
+  .esy-nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+  .esy-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 2px}
+  .esy-hit{background:var(--surface2);border:1px solid var(--line);color:var(--seafoam);
+       border-radius:6px;padding:1px 6px;font-size:12px;cursor:pointer;margin-left:6px}
   .btn{font-size:14px;padding:8px 14px;border-radius:9px;border:0;cursor:pointer;
        background:var(--accent);color:#08222b;font-weight:700;margin-right:8px}
   .btn.rec{background:#2c4a58;color:#fff}
@@ -3452,7 +3549,7 @@ _GRADE_HTML = ("<div class='ssgrades'>Recall: "
   "<button class='btn small' style='background:#43c59e;color:#08222b' data-g='3'>Easy</button></div>")
 
 _VOCAB_JS = (r"""
-(function(){var S=window.SkillStore; var MODE='review'; var SCFILTER='all';
+(function(){var S=window.SkillStore; var MODE='cover'; var SCFILTER='all';
  function scenarios(){ return window.VOCAB_SCENARIOS||['General']; }
  function items(){return S.get('lex_items',[]);} function save(a){S.set('lex_items',a);}
  function body(){return document.getElementById('vx-body');}
@@ -3592,7 +3689,15 @@ _VOCAB_JS = (r"""
      "background:#1f3542;color:var(--mut);font-size:14px;text-align:center;line-height:28px'>✍️</span>";
    var forms=Object.keys(e.words).filter(function(x){return x.toLowerCase()!==w;});
    var when=e.first? ("<div class='hint'>first met "+S.esc(e.first)+"</div>") : "";
-   return "<tr><td><b>"+S.esc(w)+"</b>"+(e.n>1?" <span class='chip up'>×"+e.n+"</span>":"")+when+"</td>"+
+   // A gap word that has already been written into a piece is no longer really
+   // a gap -- it has a scene and a paragraph attached to it. Marking it here is
+   // what keeps this list and the shelf from drifting apart: it says at a
+   // glance which of these you have done something about, and jumps you there.
+   var done=(ESYIDX&&ESYIDX[w])||[];
+   var mark=done.length ? " <button class='esy-hit' title='In “"+S.esc(done[0].title||'a piece')+
+       "”"+(done.length>1?(" and "+(done.length-1)+" more"):"")+" — open it'"+
+       " onclick=\"VX.esyGo('"+S.esc(done[0].id)+"')\">🖼️</button>" : "";
+   return "<tr><td><b>"+S.esc(w)+"</b>"+(e.n>1?" <span class='chip up'>×"+e.n+"</span>":"")+mark+when+"</td>"+
      "<td class='hint'>"+S.esc(forms.join(', '))+"</td><td>"+thumbs+"</td></tr>";
  }
  function renderGap(){
@@ -3685,7 +3790,190 @@ _VOCAB_JS = (r"""
      : "<div class='card'>🎉 Every word your surroundings have produced has also shown up in your "+
        "speaking or your listening. Take a photo somewhere less familiar.</div>";
    body().innerHTML=lead+stats+gapNote+table;
-   if(gap.length){ GAPD={gap:gap, freq:freq}; wireGap(); renderGap(); } }
+   if(gap.length){ GAPD={gap:gap, freq:freq}; ESYIDX=essayIndexByWord(); wireGap(); renderGap(); } }
+ // ---- image & essay -------------------------------------------------------
+ // A shelf, not a page. Entries are written elsewhere and arrive complete, the
+ // same way a photo description does, so nothing here composes anything -- but
+ // there will be many of them, and each one is a drawing plus seven paragraphs
+ // plus eight notes. Stacking them was right for one and unreadable at ten, so
+ // this is an index of thumbnails with a reader for a single piece.
+ // `svg`, `html` and each map row's `what` are markup on purpose -- the whole
+ // point of an entry is the drawing and the marked-up prose -- so they go in
+ // raw while every plain-text field still goes through esc().
+ // Entries are stored newest-first, like ec_photos.
+ var ESY={open:null, q:'', showDone:false}, ESYIDX=null;
+ function essaysAll(){ return S.get('ec_essays',[]); }
+ // A finished piece is marked, never deleted. Removing it would take the
+ // drawing with it, and the drawing is the half you come back to months later
+ // to test yourself against. So "done" is a separate list of ids, reversible,
+ // and it changes nothing anywhere else: the words stay in the piece, the
+ // piece stays in ec_essays, and Coverage never sees this list at all.
+ function doneSet(){
+   var d={}; (S.get('ec_essay_done',[])||[]).forEach(function(id){ if(id) d[id]=1; });
+   return d;
+ }
+ function isDone(id){ return !!doneSet()[id]; }
+ // Ids get REMOVED from this list every time you put a piece back, so it needs
+ // the replacing write for the same reason ec_essays does.
+ function setDone(fn){ S.update('ec_essay_done',[],fn,true); }
+ function essayAt(id){ var a=essaysAll();
+   for(var i=0;i<a.length;i++) if(a[i].id===id) return a[i];
+   return null; }
+ function essayPos(id){ var a=essaysAll();
+   for(var i=0;i<a.length;i++) if(a[i].id===id) return i;
+   return -1; }
+ // Every stem a piece teaches. Taken from the map rows as well as `words`
+ // because the map is what actually carries the explanation -- if the two ever
+ // disagree, the union is the honest answer to "is this word covered".
+ function essayWords(e){
+   var out={};
+   (e.words||[]).forEach(function(w){ if(w) out[String(w).toLowerCase()]=1; });
+   (e.map||[]).forEach(function(m){ if(m&&m.stem) out[String(m.stem).toLowerCase()]=1; });
+   return Object.keys(out);
+ }
+ function essayIndexByWord(){
+   var idx={};
+   essaysAll().forEach(function(e){
+     essayWords(e).forEach(function(w){ (idx[w]=idx[w]||[]).push(e); });
+   });
+   return idx;
+ }
+ function essayCard(e){
+   var words=(e.words||[]).map(function(w){ return "<b>"+S.esc(w)+"</b>"; }).join('');
+   var map=(e.map||[]).map(function(m){
+     return "<div class='row'><p class='stem'>"+S.esc(m.stem||'')+
+       (m.count?" <i>×"+S.esc(String(m.count))+"</i>":"")+"</p>"+
+       "<p>"+(m.what||'')+"</p>"+
+       (m.fam?"<p class='fam'>"+S.esc(m.fam)+"</p>":"")+"</div>";
+   }).join('');
+   return "<div class='esy'><h3>"+S.esc(e.title||'Untitled')+"</h3>"+
+     "<div class='hint'>"+S.esc(e.d||'')+
+       ((e.words&&e.words.length)?" · "+e.words.length+" words":"")+"</div>"+
+     (words?"<div class='esy-words'>"+words+"</div>":"")+
+     (e.svg?"<div class='esy-scene'>"+e.svg+"</div>":"")+
+     (e.caption?"<p class='esy-cap'>"+S.esc(e.caption)+"</p>":"")+
+     "<div class='esy-prose'>"+(e.html||'')+"</div>"+
+     (map?"<div class='esy-map'>"+map+"</div>":"")+"</div>";
+ }
+ // The mark is its own button beside the tile rather than inside it -- a
+ // button nested in a button is invalid, and the browser's own idea of which
+ // one you clicked is not something to gamble a destructive-looking action on.
+ function essayTile(e, done){
+   var ws=essayWords(e), shown=ws.slice(0,8);
+   var chips=shown.map(function(w){ return "<b>"+S.esc(w)+"</b>"; }).join('')+
+     (ws.length>shown.length ? "<b class='rest'>+"+(ws.length-shown.length)+"</b>" : "");
+   return "<div class='esy-cell"+(done?" done":"")+"'>"+
+     "<button class='esy-tile' onclick=\"VX.esyOpen('"+S.esc(e.id)+"')\">"+
+     (e.svg?"<div class='esy-thumb'>"+e.svg+"</div>":"")+
+     "<div class='esy-tt'>"+S.esc(e.title||'Untitled')+"</div>"+
+     "<div class='hint'>"+S.esc(e.d||'')+" · "+ws.length+" word"+(ws.length===1?"":"s")+
+       (done?" · <b class='dn'>done</b>":"")+"</div>"+
+     "<div class='esy-words mini'>"+chips+"</div></button>"+
+     "<button class='esy-done"+(done?" on":"")+"' onclick=\"VX.esyDone('"+S.esc(e.id)+"')\" "+
+     "title=\""+(done?"Put this piece back on the shelf":
+       "Mark this piece finished and hide it from the shelf")+"\">"+
+     (done?"✓ done":"Hide")+"</button></div>";
+ }
+ function essayIndexHtml(){
+   var es=essaysAll();
+   if(!es.length) return "<div class='card'>Nothing here yet. These are built from "+
+     "<b>Surrounding vocabulary → Coverage → Never spoken, never heard</b>: a handful of those "+
+     "words get drawn into a single scene and written into one short piece, so that recalling "+
+     "any one of them brings "+
+     "the rest along with it. Ask for one in chat and it lands here.</div>";
+   var seen={}, n=0;
+   es.forEach(function(e){ essayWords(e).forEach(function(w){ if(!seen[w]){seen[w]=1;n++;} }); });
+   var dn=doneSet(), ndone=0;
+   es.forEach(function(e){ if(dn[e.id]) ndone++; });
+   var q=ESY.q.toLowerCase().trim();
+   // Searching the word lists and not the prose: the words are what you come
+   // back looking for ("which one had `tuck` in it"), and matching the prose
+   // as well would return every piece for any common verb.
+   var hit=q ? es.filter(function(e){
+       return (e.title||'').toLowerCase().indexOf(q)>=0 ||
+              essayWords(e).some(function(w){ return w.indexOf(q)>=0; });
+     }) : es;
+   // A search is deliberate retrieval, so it reaches the finished pieces too:
+   // answering "no piece uses that word" when one does, and you have simply
+   // read it already, would be a lie the shelf tells about its own contents.
+   var view=(q||ESY.showDone) ? hit : hit.filter(function(e){ return !dn[e.id]; });
+   var lead="<p class='sub'>Words your surroundings keep producing that you have never actually "+
+     "said or heard, tied into one picture and one piece of prose. Read each one aloud: the "+
+     "marked words are deliberately dense, so your mouth meets every family several times. Then "+
+     "cover the text and name the labels off the drawing.</p>";
+   // The totals stay over every piece, finished or not -- "39 words tied down"
+   // is the thing you have done, and it would be a strange reward to watch it
+   // fall every time you finished reading one.
+   var bar="<div class='esy-bar'><input class='eq' placeholder='find a word…' value=\""+
+     S.esc(ESY.q)+"\" style='max-width:200px'>"+
+     "<span class='hint'>"+es.length+" piece"+(es.length===1?"":"s")+" · "+n+
+     " words tied down"+(ndone?(" · "+ndone+" finished"):"")+
+     (q?(" · "+view.length+" match"+(view.length===1?"":"es")):"")+
+     "</span>"+
+     (ndone&&!q ? "<button class='btn small' onclick='VX.esyShowDone()'>"+
+        (ESY.showDone?"Hide the "+ndone+" finished":"👁 Show the "+ndone+" finished")+
+        "</button>" : "")+
+     (q&&ndone ? "<span class='hint'>finished pieces included</span>" : "")+
+     "</div>";
+   if(!view.length && q) return lead+bar+"<div class='card'>No piece here uses a word like “"+
+     S.esc(ESY.q)+"”. That is what makes it a candidate for the next one.</div>";
+   if(!view.length) return lead+bar+"<div class='card'>Every piece on the shelf is marked "+
+     "finished — nothing left to read. Show them again above to re-read one, or ask for a "+
+     "new piece in chat.</div>";
+   return lead+bar+"<div class='esy-index'>"+
+     view.map(function(e){ return essayTile(e, !!dn[e.id]); }).join('')+"</div>";
+ }
+ function essayReaderHtml(e){
+   var es=essaysAll(), i=essayPos(e.id);
+   var nav="<div class='esy-nav'>"+
+     "<button class='btn small' onclick='VX.esyBack()'>← All pieces</button>"+
+     "<button class='btn small ehop' data-d='-1'"+(i<=0?" disabled":"")+">← newer</button>"+
+     "<button class='btn small ehop' data-d='1'"+(i>=es.length-1?" disabled":"")+">older →</button>"+
+     "<span class='hint'>"+(i+1)+" of "+es.length+"</span></div>";
+   // The bottom of the piece is where you actually finish it, so the mark is
+   // offered there -- and kept well away from Remove, which looks similar and
+   // is not undoable.
+   var d=isDone(e.id);
+   return nav+essayCard(e)+
+     "<div class='esy-nav'><button class='btn small' onclick='VX.esyBack()'>← All pieces</button>"+
+     "<button class='btn small' onclick=\"VX.esyDone('"+S.esc(e.id)+"')\">"+
+     (d?"↺ Put back on the shelf":"✓ Finished with this one")+"</button>"+
+     "<span style='flex:1'></span>"+
+     "<button class='btn small' style='background:#3a2029;color:#ff9db0' "+
+     "title='Remove this piece — the words stay in Coverage' onclick=\"VX.esyDel('"+
+     S.esc(e.id)+"')\">✕ Remove</button></div>";
+ }
+ // The container survives its own innerHTML being replaced, so the filter box
+ // and the pager bind once here instead of once per render -- same shape as the
+ // gap table, including having to hand focus back to the input it just rebuilt.
+ function wireEsy(){
+   var el=document.getElementById('vx-esy'); if(!el || el.__ewired) return;
+   el.__ewired=true;
+   el.addEventListener('input', function(ev){
+     var t=ev.target;
+     if(t && t.classList && t.classList.contains('eq')){
+       ESY.q=t.value||''; renderEsy();
+       var i=el.querySelector('.eq');
+       if(i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+     }
+   });
+   el.addEventListener('click', function(ev){
+     var h=ev.target && ev.target.closest ? ev.target.closest('.ehop') : null;
+     if(!h || h.disabled) return;
+     var es=essaysAll(), i=essayPos(ESY.open)+parseInt(h.getAttribute('data-d'),10);
+     if(i<0 || i>=es.length) return;
+     ESY.open=es[i].id; renderEsy(); el.scrollIntoView(true);
+   });
+ }
+ function renderEsy(){
+   var el=document.getElementById('vx-esy'); if(!el) return;
+   // The open id can go stale: another tab deleted the piece, or the store was
+   // restored from a backup written before it existed. Fall back to the index
+   // rather than rendering a blank reader.
+   var e=ESY.open?essayAt(ESY.open):null;
+   if(ESY.open && !e) ESY.open=null;
+   el.innerHTML = e ? essayReaderHtml(e) : essayIndexHtml();
+ }
  function review(){ if(!items().length){body().innerHTML="<div class='card'>No words yet. Hit Capture to add your first.</div>";return;}
    var d=due(); if(!d.length){body().innerHTML="<div class='card'>🎉 All caught up — nothing due to review.</div>";return;}
    var it=d[0];
@@ -3917,6 +4205,53 @@ _VOCAB_JS = (r"""
    body().innerHTML=markBar()+hideBar()+scBar+"<p class='hint' id='vx-allmsg'></p><div id='vx-all'></div>";
    wireAll(); renderAllList(); }
  window.VX={ flip:function(){var b=body().querySelector('.vxback'); if(b)b.style.display='block';},
+   esyOpen:function(id){ ESY.open=id; renderEsy(); window.scrollTo(0,0); },
+   esyBack:function(){ ESY.open=null; renderEsy(); },
+   // The shelf is READ in Describe a photo -- same subject, one screen -- but it
+   // is still built here, next to ec_essays, the Coverage gap table it links to
+   // and the word index the two share. That panel just asks for it and hands
+   // over an element to draw into.
+   esyMount:function(el){
+     if(!el) return;
+     el.innerHTML="<div id='vx-esy'></div>";
+     wireEsy(); renderEsy();
+   },
+   // Reached from the Coverage gap table, which is a different panel now -- so
+   // this has to change panels as well as open the piece, and it goes through
+   // pdMode so the tab highlight over there follows.
+   esyGo:function(id){
+     ESY.open=id; ESY.q='';
+     var a=document.querySelector("a[data-panel=photodesc]"); if(a) a.click();
+     if(window.PD && window.PD.essay) window.PD.essay(id);
+     window.scrollTo(0,0);
+   },
+   // ec_essays entries get REMOVED, so this needs the replacing write -- an
+   // append-merge would resurrect the piece on the next sync. The words are
+   // untouched: they live in the ledger, and Coverage never forgets.
+   esyDel:function(id){
+     var e=essayAt(id); if(!e) return;
+     if(!confirm('Remove “'+(e.title||'this piece')+'”? The words stay in Coverage.')) return;
+     // Drop the finished mark first: setDone re-reads the whole store before it
+     // writes, so doing it second would put the piece we just deleted back.
+     if(isDone(id)) setDone(function(cur){
+       return (cur||[]).filter(function(x){ return x!==id; }); });
+     S.update('ec_essays',[],function(cur){
+       return (cur||[]).filter(function(x){ return x.id!==id; }); }, true);
+     ESY.open=null; ESYIDX=null; renderEsy();
+   },
+   // Marking a piece finished from inside the reader drops you back on the
+   // shelf: that is the moment you are done with it, and sitting on a piece the
+   // shelf has just hidden reads as nothing having happened. Unmarking keeps
+   // you where you are -- you unmarked it in order to read it.
+   esyDone:function(id){
+     var was=isDone(id);
+     setDone(function(cur){ cur=cur||[];
+       return was ? cur.filter(function(x){ return x!==id; })
+                  : (cur.indexOf(id)<0 ? cur.concat([id]) : cur); });
+     if(!was && ESY.open===id) ESY.open=null;
+     renderEsy();
+   },
+   esyShowDone:function(){ ESY.showDone=!ESY.showDone; renderEsy(); },
    add:function(){var h=document.getElementById('vx-h').value.trim(); if(!h){document.getElementById('vx-msg').textContent='Headword required';return;}
      var it={id:S.uid(),headword:h,definition:document.getElementById('vx-d').value.trim(),example:document.getElementById('vx-e').value.trim(),type:document.getElementById('vx-t').value,register:document.getElementById('vx-r').value,scenario:document.getElementById('vx-sc').value,added:S.today(),srs:null};
      var a=items(); a.push(it); save(a); recordCaptured([it]);
@@ -4019,7 +4354,13 @@ _VOCAB_JS = (r"""
      var m=document.getElementById('vx-pack'); if(m)m.textContent='Added '+made.length+' chunk(s). See the All tab.'; }
  };
  window.vxMode=function(btn){MODE=btn.getAttribute('data-m'); document.querySelectorAll('#vocab .drillnav .btn').forEach(function(b){b.classList.remove('active');}); btn.classList.add('active'); render();};
- if(document.getElementById('vx-body')) render();
+ // Coverage reads three globals that later panels define -- SPOKEN_WORDS,
+ // LISTEN_TEXTS and VOCAB_FUNCTION_WORDS. This script is parsed before those
+ // exist, and opening the panel only unhides it, so a render at parse time is
+ // the one the user sees: it would count every word as never spoken, never
+ // heard. Wait for the document instead.
+ function boot(){ if(document.getElementById('vx-body')) render(); }
+ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 """).replace("__GRADE__", json.dumps(_GRADE_HTML))
 
@@ -4593,10 +4934,10 @@ def _vocab_panel():
             "turn up, plus anything you capture by hand. Review it as flashcards, and check it "
             "against what you can already say and understand.</p>"
             "<div class='drillnav'>"
-            "<button class='btn small active' data-m='review' onclick='vxMode(this)'>🃏 Review</button>"
-            "<button class='btn small' data-m='add' onclick='vxMode(this)'>➕ Capture</button>"
+            "<button class='btn small active' data-m='cover' onclick='vxMode(this)'>📊 Coverage</button>"
             "<button class='btn small' data-m='all' onclick='vxMode(this)'>📚 All</button>"
-            "<button class='btn small' data-m='cover' onclick='vxMode(this)'>📊 Coverage</button>"
+            "<button class='btn small' data-m='review' onclick='vxMode(this)'>🃏 Review</button>"
+            "<button class='btn small' data-m='add' onclick='vxMode(this)'>➕ Capture</button>"
             "</div><div id='vx-body'></div></section>"
             "<script>window.CHINGLISH_SEED=%s;window.VOCAB_SCENARIOS=%s;%s</script>"
             % (json.dumps(_CHINGLISH_SEED, ensure_ascii=False).replace("</", "<\\/"),
@@ -4605,6 +4946,12 @@ def _vocab_panel():
 
 _PHOTO_DESC_JS = r"""
 (function(){var S=window.SkillStore; var MODE='capture'; var OPEN=null;
+ // The shelf runs to hundreds of rows now, so All photos pages like the
+ // vocabulary lists do, off the same EC_PAGE. The page number lives out
+ // here rather than inside all(): every delete and every trip through
+ // Review re-renders the panel, and losing your place each time is the
+ // whole complaint.
+ var PG={page:0, per:(window.EC_PAGE||30)};
  var P={blob:null, url:null, desc:'', items:null, busy:false, err:'', saved:''};
  var R={said:'', res:null, busy:false, err:'', revealed:false};
  function photos(){ return S.get('ec_photos',[]); }
@@ -4647,7 +4994,14 @@ _PHOTO_DESC_JS = r"""
      cur=cur||{}; foldPhoto(cur, entry); return cur; }, true);
  }
  function body(){ return document.getElementById('pd-body'); }
- function render(){ MODE==='review'?review():MODE==='all'?all():capture(); }
+ function render(){ MODE==='essay'?essay():MODE==='review'?review():MODE==='all'?all():capture(); }
+ // Hosted, not owned: the shelf and everything it knows about live in the
+ // Surrounding-vocabulary code. If that script somehow didn't run, say so
+ // rather than leaving an empty panel that looks like the pieces are gone.
+ function essay(){
+   if(window.VX && window.VX.esyMount) window.VX.esyMount(body());
+   else body().innerHTML="<div class='card'>The Image &amp; essay shelf hasn’t loaded — reload the page.</div>";
+ }
  function fmtDate(d){ return d||''; }
 
  function downscale(file,maxDim,cb){
@@ -4783,11 +5137,23 @@ _PHOTO_DESC_JS = r"""
  function all(){
    var ps=photos();
    if(!ps.length){ body().innerHTML="<div class='card'>No saved photos yet.</div>"; return; }
+   var pages=Math.max(1, Math.ceil(ps.length/PG.per));
+   if(PG.page>=pages) PG.page=pages-1;   // deleting rows can strand you past the end
+   if(PG.page<0) PG.page=0;
+   var start=PG.page*PG.per, view=ps.slice(start, start+PG.per);
+   var nav="<button class='btn small' onclick='PD.page(-1)'"+(PG.page<=0?" disabled":"")+
+     ">← prev</button> "+
+     "<button class='btn small' onclick='PD.page(1)'"+(start+PG.per>=ps.length?" disabled":"")+
+     ">next →</button>";
+   var count="showing "+(start+1)+"–"+Math.min(start+PG.per,ps.length)+" of "+ps.length+
+     (pages>1?(" · page "+(PG.page+1)+" of "+pages):"");
+   var bar="<div style='display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 2px'>"+
+     "<span class='hint'>"+count+"</span><span style='flex:1'></span>"+nav+"</div>";
    body().innerHTML="<p class='hint'>Whatever you delete here, every word these photos "+
      "produced stays in <b>Surrounding vocabulary → Coverage</b> — that record only ever "+
-     "grows.</p>"+
+     "grows.</p>"+bar+
      "<table><tr><th>Photo</th><th>Date</th><th>Scenario</th><th>Words</th>"+
-     "<th>Attempts</th><th>Best</th><th></th></tr>"+ps.map(function(p){
+     "<th>Attempts</th><th>Best</th><th></th></tr>"+view.map(function(p){
        var rc=(p.recalls||[]).length;
        var best=(p.recalls||[]).reduce(function(m,r){return Math.max(m,r.score||0);},0);
        var cell=p.imgGone
@@ -4803,10 +5169,17 @@ _PHOTO_DESC_JS = r"""
          "<td style='text-align:right;white-space:nowrap'>"+free+
          "<button class='btn small' style='background:#3a2029;color:#ff9db0' "+
          "onclick=\"PD.del('"+p.id+"')\">&#10005;</button></td></tr>";
-     }).join('')+"</table>";
+     }).join('')+"</table>"+(pages>1?bar:"");
  }
 
  window.PD={
+   // Entry point for VX.esyGo, which arrives from the Coverage gap table with a
+   // piece to open. Mount first, then open: renderEsy needs its container.
+   essay:function(id){
+     var b=document.querySelector("#photodesc .drillnav .btn[data-m='essay']");
+     if(b && window.pdMode){ window.pdMode(b); } else { MODE='essay'; setActive('essay'); render(); }
+     if(id && window.VX && window.VX.esyOpen) window.VX.esyOpen(id);
+   },
    chosen:function(input){
      var f=input.files&&input.files[0]; if(!f) return;
      P.err=''; P.desc=''; P.items=null; P.saved='';
@@ -4848,6 +5221,8 @@ _PHOTO_DESC_JS = r"""
    open:function(id){ OPEN=id; MODE='review'; R={said:'',res:null,busy:false,err:'',revealed:false};
      setActive('review'); render(); },
    back:function(){ OPEN=null; render(); },
+   page:function(d){ PG.page=Math.max(0, PG.page+d); render();
+     var sec=document.getElementById('photodesc'); if(sec) sec.scrollIntoView(true); },
    reveal:function(){ R.revealed=true; render(); },
    say:function(){ var p=photos().filter(function(x){return x.id===OPEN;})[0];
      if(p&&S.speak) S.speak(p.desc,0.95); },
@@ -4955,15 +5330,522 @@ def _photo_desc_panel():
             "<button class='btn small active' data-m='capture' onclick='pdMode(this)'>📷 New photo</button>"
             "<button class='btn small' data-m='review' onclick='pdMode(this)'>🧠 Review</button>"
             "<button class='btn small' data-m='all' onclick='pdMode(this)'>🗂 All photos</button>"
+            "<button class='btn small' data-m='essay' onclick='pdMode(this)'>🖼️ Image &amp; essay</button>"
             "</div><div id='pd-body'></div></section>"
             "<script>%s</script>" % _PHOTO_DESC_JS)
 
 
 # ---------------------------------------------------------------------------
-# 5b. Speaking error statistics — not "what went wrong" but "how often, out of
-#     how many chances". A raw count of θ mistakes is meaningless on its own:
-#     the question is how many times you said a θ at all. Everything below is
-#     built to produce that denominator.
+# 4c. Extra vocabulary — the words the Image & essay prose itself introduces.
+#
+#     A piece is built around eight words from the Coverage gap, and those
+#     eight are explained in its own map. But the writing that ties them
+#     together is six or seven paragraphs of English, and that prose carries
+#     words of its own: `twine`, `paving slab`, `propped`, `gloating`,
+#     `downstream`. Those are not decoration — they are the largest source of
+#     new vocabulary on the shelf, and until now nothing looked at them.
+#
+#     The reading is done here, on the server, because deciding what counts as
+#     a new word needs lexicon.py: the frequency bands, and the folding that
+#     knows `paving` and `paved` are one word and that a speaker who has said
+#     `wide` has not learned anything new by meeting `wider`. The browser then
+#     subtracts what only it knows — the deck, the dictation clips actually
+#     practised, and whatever has already been decided about.
+# ---------------------------------------------------------------------------
+
+#: Below this a token is an initial or a stray letter, never vocabulary.
+_ESSAY_MIN_LEN = 3
+
+#: Off-list by frequency and known by everybody. The band lists are built from
+#: running text, where written-out numbers are rare enough to fall past the
+#: second thousand — which says nothing at all about whether a learner knows
+#: them. Left in, they are the noisiest thing in the list.
+_ESSAY_STOP = set("""
+one two three four five six seven eight nine ten eleven twelve thirteen
+fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty
+sixty seventy eighty ninety hundred thousand million billion
+first second third fourth fifth sixth seventh eighth ninth tenth eleventh
+twelfth twentieth thirtieth fortieth fiftieth sixtieth
+monday tuesday wednesday thursday friday saturday sunday
+january february april june july august september october november december
+onto upon inside outside within without
+""".split())
+
+
+def _essay_sentences(text):
+    """Prose split into sentences, for pulling the line a word appeared in."""
+    return [m.group(0).strip() for m in re.finditer(r"[^.!?]+[.!?]+", text or "")]
+
+
+def _essay_prose_text(e):
+    """One essay's readable prose: the body, plus the caption under the drawing."""
+    raw = "%s %s" % (e.get("html") or "", e.get("caption") or "")
+    # Inline tags close up, block tags become a space. The marked words are
+    # wrapped in <b> mid-sentence, so replacing every tag with a space turns
+    # "full-<b>length</b>" into "full- length" and puts a space before commas.
+    txt = re.sub(r"</?(?:b|i|em|strong|span|a|u|small|sub|sup)\b[^>]*>", "", raw)
+    txt = re.sub(r"<[^>]+>", " ", txt)
+    for a, b in (("&nbsp;", " "), ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"),
+                 ("&#39;", "'"), ("\u2019", "'"), ("\u201c", '"'), ("\u201d", '"')):
+        txt = txt.replace(a, b)
+    return re.sub(r"\s+", " ", txt).strip()
+
+
+def essay_new_words(essays=None, spoken=None):
+    """Per piece, the words its prose introduces that this speaker has not said.
+
+    Returns {essay_id: [{"w", "f", "n", "b", "s"}]} — headword, the other forms
+    it appeared in, how many times, its frequency band, and the sentence to read
+    it in. Sorted rarest-first, because that is the order they are worth having.
+
+    Three things are subtracted here and nowhere else:
+
+    * the piece's own eight words, which have a map row explaining them and are
+      not what this list is for;
+    * anything whose *lemma* is already in the speaker's transcripts, so
+      `messages` goes when `message` has been said;
+    * anything whose *family* is, but only for comparatives — `wider` off the
+      back of `wide` is not a word learned, while `refusal` off the back of
+      `refuse` is exactly the derivation worth collecting, so the family test is
+      deliberately not applied to everything.
+
+    A headword is the surface form the prose actually used, never the computed
+    lemma. The fold is reliable enough to group forms and to test against what
+    has been spoken; it is not reliable enough to put on a flashcard, where it
+    turns `potted` into `pott` and `lens` into `len`.
+    """
+    import lexicon
+    if essays is None:
+        essays = _stored_essays()
+    if not essays:
+        return {}
+    lx = lexicon.shared()
+    if spoken is None:
+        try:
+            spoken = set(speaking_vocabulary()["counts"])
+        except Exception:                                   # noqa: BLE001
+            spoken = set()
+    spoken_lem = {lx.lemma(w) for w in spoken}
+    spoken_fam = {lx.family(w) for w in spoken}
+    out, taken = {}, set()
+    for e in essays:
+        eid = e.get("id")
+        if not eid:
+            continue
+        text = _essay_prose_text(e)
+        sents = _essay_sentences(text)
+        seed = {str(w).lower() for w in (e.get("words") or []) if w}
+        seed |= {str(m.get("stem", "")).lower() for m in (e.get("map") or []) if m}
+        seed_keys = {lx.lemma(w) for w in seed if w}
+        lower, forms = set(), {}
+        for tok in re.findall(r"[A-Za-z']+", text):
+            bare = tok.strip("'")
+            # A possessive is the noun wearing a hat, not a word of its own:
+            # `grandmother's` is `grandmother`. Only the trailing 's goes --
+            # `aren't` and `couldn't` are words in their own right.
+            if bare[-2:].lower() == "'s":
+                bare = bare[:-2]
+            if len(bare) < _ESSAY_MIN_LEN:
+                continue
+            low = bare.lower()
+            if low == bare:
+                lower.add(low)
+            forms.setdefault(low, 0)
+            forms[low] += 1
+        rows = {}
+        for low, n in forms.items():
+            # `lower` is the proper-noun test. A transcript's names are caught by
+            # lexicon's `unknown` band, but prose capitalises honestly: a token
+            # that never once appears lower-case is a name — the speaker's friend
+            # Wei, a month, a brand — and not a word he is missing.
+            if low not in lower or low in _FUNCTION_WORDS or low in _ESSAY_STOP:
+                continue
+            if low in seed:
+                continue
+            key = lx.lemma(low)
+            if key in seed_keys or key in spoken_lem:
+                continue
+            # the comparative exception, and only it
+            if low.endswith(("er", "est")) and key == low and lx.family(low) in spoken_fam:
+                continue
+            band = lx.band(key)
+            if band == "unknown":
+                continue
+            r = rows.setdefault(key, {"forms": {}, "n": 0, "b": band})
+            r["forms"][low] = r["forms"].get(low, 0) + n
+            r["n"] += n
+        rank = {"off-list": 0, "K2": 1, "K1": 2}
+        picked = []
+        for key, r in rows.items():
+            # one card per word for the whole shelf: the same word turning up in
+            # two pieces is one decision, not two
+            if key in taken:
+                continue
+            taken.add(key)
+            best = sorted(r["forms"], key=lambda f: (-r["forms"][f], len(f), f))[0]
+            others = sorted(f for f in r["forms"] if f != best)
+            hit = ""
+            for s in sents:
+                if re.search(r"\b%s\b" % re.escape(best), s, re.I) and len(s) < 240:
+                    hit = s
+                    break
+            if not hit:
+                for s in sents:
+                    if re.search(r"\b%s\b" % re.escape(best), s, re.I):
+                        hit = s
+                        break
+            picked.append({"w": best, "f": others, "n": r["n"], "b": r["b"],
+                           "s": hit, "k": key})
+        picked.sort(key=lambda x: (rank.get(x["b"], 3), -x["n"], x["w"]))
+        if picked:
+            out[eid] = picked
+    return out
+
+
+def _stored_essays():
+    """`ec_essays` straight off disk.
+
+    The shelf lives in the browser's store, which is a plain JSON file in the
+    library — so the server can read it, and this panel is the one place that
+    needs to. Missing or unreadable is not an error: the panel renders its empty
+    state and says where pieces come from.
+    """
+    try:
+        with open(os.path.join(library_dir(), "progress.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        es = data.get("ec_essays")
+        return es if isinstance(es, list) else []
+    except Exception:                                       # noqa: BLE001
+        return []
+
+
+_EXTRA_VOCAB_JS = r"""
+(function(){var S=window.SkillStore;
+ // One list for the whole shelf, not one per piece, and not split across views
+ // either. A word is a word wherever it turned up: the piece is a column rather
+ // than a heading, what has been decided about it is a tag rather than a tab,
+ // and one pager runs over the lot.
+ var XVP={page:0, per:(window.EC_PAGE||30), q:''};
+ var BAND={'off-list':1,'K2':1,'K1':1};
+ var LABEL={'off-list':'beyond the first 2,000','K2':'the second 1,000','K1':'the first 1,000'};
+ var ORDER=['off-list','K2','K1'], RANK={'off-list':0,'K2':1,'K1':2};
+ function body(){ return document.getElementById('xv-body'); }
+ function essays(){ return S.get('ec_essays',[]); }
+ function found(){ return window.ESSAY_NEW||{}; }
+ function deckSet(){
+   var d={}; (S.get('lex_items',[])||[]).forEach(function(x){
+     d[(x.headword||'').toLowerCase()]=1; });
+   return d;
+ }
+ // Same derivation the Coverage report uses: a clip counts as heard only once
+ // it has actually been worked through.
+ function heardSet(){
+   var clips=window.LISTEN_TEXTS||{}, srs=S.get('dict_srs',{}), sc=S.get('ec_scores',{});
+   var ids={}, out={};
+   Object.keys(srs).forEach(function(k){ ids[k]=1; });
+   Object.keys(sc).forEach(function(k){ if(k.indexOf('dict:')===0) ids[k.slice(5)]=1; });
+   Object.keys(ids).forEach(function(id){
+     if(clips[id]===undefined) return;
+     (String(clips[id]).toLowerCase().replace(/[^a-z' ]+/g,' ').split(/\s+/)).forEach(function(w){
+       w=w.replace(/^'+|'+$/g,''); if(w.length>1) out[w]=1; });
+   });
+   return out;
+ }
+ // Both lists are keyed by the folded form, not by what is printed in the row:
+ // deciding about `slabs` has to be deciding about `slab` too, or the same word
+ // comes back the next time the prose happens to use the other one.
+ function keptList(){ return S.get('esv_kept',[])||[]; }
+ function keptSet(){
+   var k={}; keptList().forEach(function(x){ if(x&&x.k) k[x.k]=x; }); return k;
+ }
+ // Collected and still waiting. A word that has since been written into the
+ // deck is done -- it lives in Surrounding vocabulary now -- so it drops out of
+ // the handoff rather than being asked for a second time. Nothing is deleted:
+ // the entry stays in the store, it has just stopped being a question.
+ function pending(dk){
+   return keptList().filter(function(x){
+     return x && x.k && !dk[x.k] && !dk[(x.w||'').toLowerCase()]; });
+ }
+ function setKept(fn){ S.update('esv_kept',[],fn,true); }
+ function skipSet(){
+   var h={}; (S.get('esv_skipped',[])||[]).forEach(function(w){ if(w) h[w]=1; }); return h;
+ }
+ function setSkipped(fn){ S.update('esv_skipped',[],fn,true); }
+ function msg(t){ var p=document.getElementById('xv-msg'); if(p) p.textContent=t||''; }
+ // Not new after all, and only the browser can tell: met in a dictation clip
+ // you have worked through, or already sitting in the deck. One predicate, so
+ // the number on a bulk button can never mean something different from the
+ // rows above it.
+ function taken(r, dk, hd){
+   return !!(hd[r.w] || hd[r.k] || dk[r.w.toLowerCase()] || dk[r.k]);
+ }
+ // Every candidate on the shelf, rarest first, then by how often the prose
+ // reached for it. Built fresh per render -- it is 111 rows, not 600.
+ function flat(){
+   var F=found(), out=[];
+   essays().forEach(function(e){
+     (F[e.id]||[]).forEach(function(r){ out.push({r:r, e:e}); });
+   });
+   out.sort(function(a,b){
+     return (RANK[a.r.b]-RANK[b.r.b]) || (b.r.n-a.r.n) || (a.r.w<b.r.w?-1:1); });
+   return out;
+ }
+ function mark(sent, w){
+   return S.esc(sent).replace(
+     new RegExp('\\b('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')', 'i'),
+     "<b class='ew'>$1</b>");
+ }
+ function row(o, st){
+   var r=o.r, act;
+   if(st==='got') act="<button class='btn small' title='Put it back on the list' "+
+     "onclick=\"XV.drop('"+encodeURIComponent(r.k)+"')\">✕</button>";
+   else if(st==='skip') act="<button class='btn small' title='Put it back on the list' "+
+     "onclick=\"XV.unskip('"+encodeURIComponent(r.k)+"')\">↺</button>";
+   else act="<button class='btn small' title='Collect this word' onclick=\"XV.keep('"+
+     encodeURIComponent(r.k)+"')\">⭐</button> "+
+     "<button class='btn small' title='I already know this one' onclick=\"XV.skip('"+
+     encodeURIComponent(r.k)+"')\">✕</button>";
+   var note=[];
+   if(r.f && r.f.length) note.push('also '+S.esc(r.f.join(', ')));
+   if(r.n>1) note.push(r.n+'×');
+   var tag = st==='got'  ? " <span class='chip up'>collected</span>"
+           : st==='skip' ? " <span class='hint'>known</span>" : "";
+   return "<tr><td><b>"+S.esc(r.w)+"</b>"+tag+
+     (note.length?("<div class='hint'>"+note.join(' · ')+"</div>"):"")+"</td>"+
+     "<td class='xv-band'><span class='bd b"+RANK[r.b]+"'>●</span> "+S.esc(r.b)+"</td>"+
+     "<td class='xv-line'>"+(r.s?("“"+mark(r.s, r.w)+"”"):"<span class='hint'>—</span>")+
+     " <button class='esy-hit' title='In “"+S.esc(o.e.title||'a piece')+"” — open it' "+
+     "onclick=\"XV.open('"+S.esc(o.e.id)+"')\">🖼️</button></td>"+
+     "<td style='text-align:right;white-space:nowrap'>"+act+"</td></tr>";
+ }
+ function bandBar(counts){
+   return "<div class='xv-bands'>"+ORDER.map(function(b){
+     return "<button class='btn small"+(BAND[b]?" active":"")+"' onclick=\"XV.band('"+b+"')\" "+
+       "title='"+LABEL[b]+"'><span class='bd b"+RANK[b]+"'>●</span> "+b+
+       " <span class='hint'>"+(counts[b]||0)+"</span></button>"; }).join('')+"</div>";
+ }
+ function render(){
+   var el=body(); if(!el) return;
+   if(!essays().length || !Object.keys(found()).length){
+     el.innerHTML="<div class='card'>Nothing to read yet. These are the words the "+
+       "<b>Image &amp; essay</b> prose introduces — not the eight a piece is built around, which "+
+       "have their own notes, but the English used to tie them together. Ask for a piece in chat, "+
+       "reload, and its vocabulary shows up here.</div>";
+     return;
+   }
+   var dk=deckSet(), hd=heardSet(), kp=keptSet(), sk=skipSet();
+   var q=XVP.q.toLowerCase().trim();
+   var counts={}, nNew=0, nSkip=0, nAll=0, nHere=0, view=[];
+   flat().forEach(function(o){
+     var r=o.r;
+     // Dropped silently rather than shown as one more thing to decide about:
+     // it was never a candidate, it just took until here to know that.
+     if(taken(r, dk, hd)) return;
+     var st = kp[r.k] ? 'got' : (sk[r.k] ? 'skip' : 'new');
+     nAll++; counts[r.b]=(counts[r.b]||0)+1;
+     if(st==='skip') nSkip++; else if(st!=='got') nNew++;
+     if(!BAND[r.b]) return;
+     // counted before the find box, so "filtered from N" is the list you would
+     // be looking at with the box empty, not the whole shelf
+     nHere++;
+     if(q && r.w.indexOf(q)<0 && r.k.indexOf(q)<0) return;
+     view.push({o:o, st:st});
+   });
+   var pages=Math.max(1, Math.ceil(view.length/XVP.per));
+   if(XVP.page>=pages) XVP.page=pages-1;   // deciding about rows, or filtering, can strand you past the end
+   var start=XVP.page*XVP.per, page=view.slice(start, start+XVP.per);
+   var nav="<button class='btn small xpage' data-d='-1'"+(XVP.page<=0?" disabled":"")+">← prev</button>"+
+     " <button class='btn small xpage' data-d='1'"+(start+XVP.per>=view.length?" disabled":"")+">next →</button>";
+   var count="showing "+(view.length?start+1:0)+"–"+Math.min(start+XVP.per,view.length)+" of "+view.length+
+     (q?(" (filtered from "+nHere+")"):"")+
+     (pages>1?(" · page "+(XVP.page+1)+" of "+pages):"");
+   var fresh=page.filter(function(x){ return x.st==='new'; }).length;
+   var bar="<div class='esy-bar'><input class='xq' placeholder='find a word…' value=\""+
+     S.esc(XVP.q)+"\" style='max-width:190px'>"+
+     "<span class='hint'>"+count+"</span><span style='flex:1'></span>"+nav+"</div>";
+   var tally="<p class='hint' style='margin:0 2px 8px'>"+nAll+" word"+(nAll===1?"":"s")+
+     " the prose introduces · "+nNew+" still to decide about"+
+     (nSkip?(" · "+nSkip+" you know"):"")+"</p>";
+   var head=tally+bandBar(counts)+bar+
+     (fresh>1 ? "<div style='margin:0 2px 8px'><button class='btn small' "+
+       "onclick='XV.keepPage()'>⭐ Collect these "+fresh+"</button></div>" : "");
+   var lead="<p class='hint' id='xv-msg'></p>";
+   var wait=pending(dk).length;
+   if(wait){
+     lead="<div class='bsfilter'><span class='hint'><b>"+wait+"</b> collected word"+
+       (wait===1?"":"s")+" waiting for a meaning. Ask for "+(wait===1?"it":"them")+
+       " in chat and "+(wait===1?"it comes back as a review card":"they come back as review cards")+
+       " with a definition and an example — the same way a piece does.</span> "+
+       "<button class='btn small' onclick='XV.copy(this)'>📋 Copy the list</button></div>"+lead;
+   }
+   if(!view.length){
+     var none = q ? "No word from any piece matches “"+S.esc(XVP.q)+"”."
+       : nAll ? "Every word here is in a band you have turned off above."
+       : "Nothing left in these pieces. The next one will fill this back up.";
+     el.innerHTML=head+lead+"<div class='card'>"+none+"</div>"; return;
+   }
+   // the pager repeats under the table: thirty rows is far enough that the
+   // buttons up top are off the screen by the time you want them
+   el.innerHTML=head+lead+
+     "<table class='xv-table'><tr><th>Word</th><th>Band</th>"+
+     "<th>The line it turned up in</th><th></th></tr>"+
+     page.map(function(x){ return row(x.o, x.st); }).join('')+"</table>"+
+     (pages>1?("<div class='esy-bar'><span class='hint'>"+count+
+       "</span><span style='flex:1'></span>"+nav+"</div>"):"");
+ }
+ // The find box and the pager bind to the container, which outlives its own
+ // innerHTML -- same shape as the gap table, including handing focus back to
+ // the input it just rebuilt.
+ function wire(){
+   var el=body(); if(!el || el.__xwired) return;
+   el.__xwired=true;
+   el.addEventListener('input', function(ev){
+     var t=ev.target;
+     if(t && t.classList && t.classList.contains('xq')){
+       XVP.q=t.value||''; XVP.page=0; render();
+       var i=el.querySelector('.xq');
+       if(i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+     }
+   });
+   el.addEventListener('click', function(ev){
+     var p=ev.target && ev.target.closest ? ev.target.closest('.xpage') : null;
+     if(!p || p.disabled) return;
+     XVP.page=Math.max(0, XVP.page+parseInt(p.getAttribute('data-d'),10));
+     render();
+     el.scrollIntoView(true);   // the next page should start at its first row
+   });
+ }
+ function at(k){
+   var a=flat();
+   for(var i=0;i<a.length;i++) if(a[i].r.k===k) return a[i];
+   return null;
+ }
+ // Un-skip BEFORE the keep write, never after: both keys are written with the
+ // replacing form, which re-reads the whole store to build its payload, so
+ // running them the other way round would restore what was just removed.
+ function unskipKeys(keys){
+   var sk=skipSet(), hit=keys.filter(function(k){ return sk[k]; });
+   if(!hit.length) return;
+   var kill={}; hit.forEach(function(k){ kill[k]=1; });
+   setSkipped(function(cur){ return (cur||[]).filter(function(w){ return !kill[w]; }); });
+ }
+ function addKept(rows){
+   if(!rows.length) return 0;
+   unskipKeys(rows.map(function(o){ return o.r.k; }));
+   var n=0;
+   setKept(function(cur){
+     cur=cur||[];
+     var have={}; cur.forEach(function(x){ if(x&&x.k) have[x.k]=1; });
+     rows.forEach(function(o){
+       if(have[o.r.k]) return; have[o.r.k]=1; n++;
+       cur=cur.concat([{k:o.r.k, w:o.r.w, b:o.r.b, s:o.r.s, e:o.e.id,
+                        t:(o.e.title||''), d:S.today()}]);
+     });
+     return cur;
+   });
+   return n;
+ }
+ // What the current page is showing, recomputed rather than remembered: the
+ // page changes under you every time a row leaves the list.
+ function pageRows(){
+   var dk=deckSet(), hd=heardSet(), kp=keptSet(), sk=skipSet();
+   var q=XVP.q.toLowerCase().trim(), out=[];
+   flat().forEach(function(o){
+     var r=o.r;
+     if(taken(r, dk, hd) || kp[r.k] || sk[r.k] || !BAND[r.b]) return;
+     if(q && r.w.indexOf(q)<0 && r.k.indexOf(q)<0) return;
+     out.push(o);
+   });
+   return out.slice(XVP.page*XVP.per, XVP.page*XVP.per+XVP.per);
+ }
+ window.XV={
+   band:function(b){ BAND[b]=!BAND[b]; XVP.page=0; render(); },
+   keep:function(k){
+     k=decodeURIComponent(k);
+     var o=at(k); if(!o) return;
+     var n=addKept([o]); render();
+     msg(n ? 'Collected “'+o.r.w+'”.' : '“'+o.r.w+'” was already collected.');
+   },
+   keepPage:function(){
+     var rows=pageRows();
+     var n=addKept(rows); render();
+     msg('Collected '+n+' word'+(n===1?"":"s")+'.');
+   },
+   drop:function(k){
+     k=decodeURIComponent(k);
+     setKept(function(cur){ return (cur||[]).filter(function(x){ return !x||x.k!==k; }); });
+     render(); msg('');
+   },
+   skip:function(k){
+     k=decodeURIComponent(k);
+     setSkipped(function(cur){ cur=cur||[];
+       return cur.indexOf(k)<0 ? cur.concat([k]) : cur; });
+     render();
+     msg('Set aside as known. Everything still lists it, with a way back.');
+   },
+   unskip:function(k){
+     k=decodeURIComponent(k);
+     setSkipped(function(cur){ return (cur||[]).filter(function(w){ return w!==k; }); });
+     render(); msg('');
+   },
+   // The collected list is what you hand to chat, so it has to leave the page
+   // as text. Grouped by piece here, because the piece is the context a
+   // definition gets written against -- the table is for deciding, this is for
+   // handing over.
+   copy:function(btn){
+     var by={}, out=[];
+     pending(deckSet()).forEach(function(x){ (by[x.t||'Untitled']=by[x.t||'Untitled']||[]).push(x); });
+     Object.keys(by).forEach(function(t){
+       out.push(t); by[t].forEach(function(x){ out.push('  - '+x.w+(x.s?('  — “'+x.s+'”'):'')); });
+       out.push('');
+     });
+     var txt=out.join('\n');
+     var done=function(){ if(btn) btn.textContent='\u2713 Copied'; };
+     // Clipboard access can be refused -- an insecure origin, a permission the
+     // browser has not been asked for. Falling back to a paragraph would put
+     // the list somewhere it cannot be selected as text, so hand over a box
+     // with everything in it, already selected.
+     var fail=function(){
+       var host=document.getElementById('xv-msg'); if(!host) return;
+       host.innerHTML="Copying was blocked — take it from here:"+
+         "<textarea class='xv-copy' readonly rows='8'></textarea>";
+       var ta=host.querySelector('textarea');
+       ta.value=txt; ta.focus(); ta.select();
+     };
+     if(navigator.clipboard && navigator.clipboard.writeText){
+       navigator.clipboard.writeText(txt).then(done, fail);
+     } else fail();
+   },
+   open:function(id){ if(window.VX && window.VX.esyGo) window.VX.esyGo(id); }
+ };
+ // LISTEN_TEXTS is embedded further down the page by the listening-vocabulary
+ // panel, and the heard set is built out of it. Rendering before it exists
+ // would show a dozen words as new and then quietly drop them on the next
+ // render, so wait for the page to finish rather than racing it.
+ function start(){ wire(); render(); }
+ if(document.getElementById('xv-body')){
+   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', start);
+   else start();
+ }
+})();
+"""
+
+
+def _extra_vocab_panel():
+    payload = json.dumps(essay_new_words(), ensure_ascii=False).replace("</", "<\\/")
+    return ("<section id='vocabextra' class='tabpanel hidden'>"
+            "<h1>Extra vocabulary</h1>"
+            "<p class='sub'>Not the eight words a piece was built around — those have their own "
+            "notes on the shelf. These are the words the <b>prose</b> introduced along the way: "
+            "the English used to tie the eight together, which is most of what you actually read. "
+            "Everything here is a word you have never said in a recording, folded so that "
+            "<i>paving</i> and <i>paved</i> are one entry and <i>wider</i> doesn't count against "
+            "<i>wide</i>, and banded by how common it is — the rarest are the ones worth "
+            "keeping.</p>"
+            "<div id='xv-body'></div></section>"
+            "<script>window.ESSAY_NEW=%s;%s</script>" % (payload, _EXTRA_VOCAB_JS))
+
+
 # ---------------------------------------------------------------------------
 
 _SV = {"AA", "AE", "AH", "AO", "AW", "AY", "EH", "ER", "EY", "IH", "IY",
@@ -6716,16 +7598,33 @@ _READING_JS = r"""
    var full=all();
    var hide=hideHigh(), man=hiddenMap(), src=srcFilter();
    var manCount=0, autoCount=0, srcCount=0;
-   var nRec=0, nPhoto=0;
-   full.forEach(function(s){ if((s.src||'rec')==='photo') nPhoto++; else nRec++; });
+   // Two different numbers per source, and they are not interchangeable. The
+   // TOTAL decides whether the source row is worth drawing at all -- a library
+   // with no photos in it doesn't need the choice, and that must not depend on
+   // what is hidden today, or hiding your last visible photo would take the
+   // row away and with it the way back. The count ON each button is what you
+   // would actually get by tapping it, so it answers the question the button
+   // raises: "how many recordings am I about to see?" Anything else is the
+   // button promising 330 and delivering 298.
+   // Computed in one pass and handed to the list filter below: bestScore is a
+   // store lookup per passage, and there are hundreds of them.
+   var totRec=0, totPhoto=0, nRec=0, nPhoto=0;
+   var keep=full.map(function(s){
+     var photo=(s.src||'rec')==='photo';
+     if(photo) totPhoto++; else totRec++;
+     var k;
+     if(man[s.id]) k=SHOWN;
+     else if(!hide) k=true;
+     else { var b=bestScore('reading:'+s.id); k=!(b!=null && b>=90); }
+     if(k){ if(photo) nPhoto++; else nRec++; }
+     return k;
+   });
    var list=full.map(function(s,i){return {s:s,i:i};}).filter(function(o){
      // Source first: a passage filtered out by source is not "hidden", and
      // counting it as such would make the hidden note lie.
      if(src!=='all' && (o.s.src||'rec')!==src){ srcCount++; return false; }
      if(man[o.s.id]){ manCount++; return SHOWN; }
-     if(!hide) return true;
-     var b=bestScore('reading:'+o.s.id);
-     if(b!=null && b>=90){ autoCount++; return false; }
+     if(!keep[o.i]){ autoCount++; return false; }
      return true; });
    var notes=[];
    if(manCount) notes.push(manCount+(SHOWN?' shown from hidden':' hidden by you'));
@@ -6742,9 +7641,9 @@ _READING_JS = r"""
        // background -- on the active button's light accent fill it all but
        // vanishes, so the selected tab loses its number.
        "'>"+label+" <span class='hint'"+(on?" style='color:inherit;opacity:.7'":"")+">"+n+"</span></button>"; }
-   var srcRow=(nRec&&nPhoto)?("<div style='display:flex;gap:6px;justify-content:flex-end;align-items:center;margin:0 0 8px;flex-wrap:wrap'>"+
+   var srcRow=(totRec&&totPhoto)?("<div style='display:flex;gap:6px;justify-content:flex-end;align-items:center;margin:0 0 8px;flex-wrap:wrap'>"+
      "<span class='hint' style='margin-right:auto'>Where the passage came from</span>"+
-     srcBtn('all','All',full.length)+srcBtn('rec','\ud83c\udf99 Recordings',nRec)+
+     srcBtn('all','All',nRec+nPhoto)+srcBtn('rec','\ud83c\udf99 Recordings',nRec)+
      srcBtn('photo','\ud83d\uddbc Photos',nPhoto)+"</div>"):"";
    var controls=srcRow+((full.length>1||manCount) ? "<div style='display:flex;gap:8px;justify-content:flex-end;align-items:center;margin:0 0 10px;flex-wrap:wrap'>"+
      (notes.length?"<span class='hint' style='margin-right:auto'>"+notes.join(' · ')+"</span>":"")+
@@ -9084,6 +9983,8 @@ def _retro_panel(hidden=True):
 def _skill_panels(items):
     return (_SKILLS_UTIL_JS + _vocab_panel()
             + _photo_desc_panel()
+            # directly after it: the shelf it reads from is a tab of that panel
+            + _extra_vocab_panel()
             + _grammar_panel(items)
             + _dictation_panel() + _listening_log_panel()
             # the shared table component, defined once — the speaking panel
@@ -9407,24 +10308,12 @@ def generate_dashboard_html(items, history=None, extra_nav="", extra_panels="",
     # Summary sits under the action-oriented views (or comes from the web nav).
     if "data-panel='summary'" not in extra_nav:
         nav += "<a data-panel='summary'%s>📈 Summary &amp; progress</a>" % acls("summary")
-    # Belongs immediately after Summary -- same question, longer window. Summary
-    # can arrive either from the block above or inside extra_nav (the web app
-    # builds its own sidebar head), so splice after whichever anchor is actually
-    # there rather than appending and landing behind the web app's action links.
-    if _retrospective_files():
-        _rlink = ("<a data-panel='retro'>🪞 Retrospective"
-                  "<small>the long view, in prose</small></a>")
-        _i = nav.find("data-panel='summary'")
-        _j = nav.find("</a>", _i) if _i >= 0 else -1
-        nav = (nav[:_j + 4] + _rlink + nav[_j + 4:]) if _j >= 0 else (_rlink + nav)
     nav += "<a data-panel='grammar'>📋 Speaking error log</a>"
     # The daily loop: what you produce, listening practice, what you missed,
     # what you took in. Kept above the first section header so they stay
     # top-level and can never be collapsed out of sight.
     nav += ("<a data-panel='vocabspeak'>🗣️ Speaking vocabulary"
             "<small>what you produce</small></a>")
-    nav += ("<a data-panel='vocabdepth'>🧬 Word families &amp; lemmas"
-            "<small>the size behind the count</small></a>")
     nav += "<a data-panel='dictation'>🎧 Listening — dictation</a>"
     nav += "<a data-panel='listenlog'>📋 Listening error log</a>"
     nav += ("<a data-panel='vocablisten'>🎧 Listening vocabulary"
@@ -9436,6 +10325,10 @@ def generate_dashboard_html(items, history=None, extra_nav="", extra_panels="",
             "<small>photos and captures</small></a>")
     nav += ("<a data-panel='photodesc'>🖼 Describe a photo"
             "<small>say what you see, then check</small></a>")
+    # Directly under it, because that is where the pieces are now read: this is
+    # the same words, one step later, on their way into the review deck.
+    nav += ("<a data-panel='vocabextra'>✨ Extra vocabulary"
+            "<small>words the prose introduces</small></a>")
     nav += "<p class='navsec'>Train — ear &amp; sound</p>"
     nav += "<a data-panel='howto'>📣 How-to: tricky words</a>"
     nav += "<a data-panel='listening'>🔉 Listening (ear training)</a>"
@@ -9444,6 +10337,14 @@ def generate_dashboard_html(items, history=None, extra_nav="", extra_panels="",
     nav += "<p class='navsec'>Train — words &amp; usage</p>"
     nav += "<a data-panel='register'>🎭 Register</a>"
     nav += "<p class='navsec'>Reference — read &amp; understand</p>"
+    # These two head the section because they are about this speaker's English
+    # rather than about English, and they read longest -- everything below is
+    # a rule you look up, these two are a sitting-down read.
+    if _retrospective_files():
+        nav += ("<a data-panel='retro'>🪞 Retrospective"
+                "<small>the long view, in prose</small></a>")
+    nav += ("<a data-panel='vocabdepth'>🧬 Word families &amp; lemmas"
+            "<small>the size behind the count</small></a>")
     nav += "<a data-panel='knowledge'>📕 Vowels &amp; consonants 101</a>"
     nav += ("<a data-panel='edsound'>🔚 ‑ed endings"
             "<small>past tense: /ɪd/, /t/ or /d/</small></a>")

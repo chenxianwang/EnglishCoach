@@ -770,7 +770,7 @@ def _form_panel(msg="", active=""):
                style='padding:6px 12px;border-radius:8px;border:0;background:#2c4a58;
                color:#fff;cursor:pointer'>● Record in browser</button>
             <span id='mic-status' class='hint' style='margin-left:8px'></span>
-            <button type='button' class='btn small' style='margin-left:8px'
+            <button type='button' class='btn small' id='pp-roll' style='margin-left:8px'
                onclick='pickPhoto()'>🎲 Describe a random photo</button>
             <span id='pp-status' class='hint' style='margin-left:8px'></span>
           </div>
@@ -1102,6 +1102,23 @@ def _form_panel(msg="", active=""):
         // check yourself afterwards in Describe a photo, which is what its
         // Review mode already does — word for word against the same text.
         var PP_LAST='';
+        // One button, one job. Rolling again and putting the photo away were
+        // both spelled "another photo" before, which left the exercise with two
+        // ways to re-roll and no way at all to end it. So the button up by the
+        // file input owns the dice -- it just changes what it promises once a
+        // photo is on screen -- and the one under the photo owns the exit.
+        function setRollLabel(showing){
+          var b=document.getElementById('pp-roll');
+          if(b) b.textContent = showing ? '🎲 Another photo'
+                                        : '🎲 Describe a random photo';
+        }
+        // PP_LAST is deliberately kept across a close: rolling again after you
+        // finish with a photo should not hand you straight back the same one.
+        function closePhoto(){
+          var box=document.getElementById('pp-box'); if(box) box.innerHTML='';
+          var st=document.getElementById('pp-status'); if(st) st.textContent='';
+          setRollLabel(false);
+        }
         function pickPhoto(){
           var st=document.getElementById('pp-status');
           var box=document.getElementById('pp-box');
@@ -1111,7 +1128,7 @@ def _form_panel(msg="", active=""):
           // to save space, so there is nothing left to look at.
           var pool=all.filter(function(p){ return p && p.img && !p.imgGone && p.desc; });
           if(!pool.length){
-            box.innerHTML='';
+            box.innerHTML=''; setRollLabel(false);
             st.innerHTML = all.length
               ? "Your saved photos have no image left to show — take a new one in "+
                 "<b>Describe a photo</b>."
@@ -1125,6 +1142,7 @@ def _form_panel(msg="", active=""):
               pick=pool[Math.floor(Math.random()*pool.length)];
           }
           PP_LAST=pick.id;
+          setRollLabel(true);
           st.textContent = pool.length>1 ? ('picked from '+pool.length+' photos') : '';
           box.innerHTML=
             "<div class='card' style='margin:10px 0 0'>"+
@@ -1137,7 +1155,9 @@ def _form_panel(msg="", active=""):
                 "above. What the model wrote stays hidden on purpose — check yourself against it "+
                 "afterwards.</p>"+
               "<div style='margin-top:8px'>"+
-                "<button type='button' class='btn small' onclick='pickPhoto()'>🎲 Another photo</button> "+
+                "<button type='button' class='btn small' onclick='closePhoto()' "+
+                  "title='Put the photo away. The button above brings up another.'>"+
+                  "✕ Close</button> "+
                 "<button type='button' class='btn small' onclick=\\\"openSavedPhoto('"+pick.id+"')\\\">"+
                   "🧠 Open it in Describe a photo</button>"+
                 "<span class='hint' style='margin-left:8px'>saved "+
@@ -1151,7 +1171,8 @@ def _form_panel(msg="", active=""):
           if(window.PD && window.PD.open) window.PD.open(id);
           if(window.showPanel) window.showPanel('photodesc');
         }
-        window.pickPhoto=pickPhoto; window.openSavedPhoto=openSavedPhoto;
+        window.pickPhoto=pickPhoto; window.closePhoto=closePhoto;
+        window.openSavedPhoto=openSavedPhoto;
         window.recordMic=recordMic; window.practiceRecord=practiceRecord;
         // polished texts from past recordings can be reused as the script for a reread
         window.loadReading=function(i){ if(i===''||i==null)return; var s=(window.READING_ITEMS||[])[i];
