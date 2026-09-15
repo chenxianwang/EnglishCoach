@@ -515,6 +515,12 @@ def _persist_keys_from_form(form):
     since = str(form.get("azure_billing_since", "")).strip()
     if "azure_billing_since" in form:
         keys["azure_billing_since"] = since
+    # Which voice reads the app aloud. "" is a real choice here — it means the
+    # macOS system voice and no Azure call at all — so this is validated
+    # against the offered list rather than tested for truthiness.
+    if "tts_voice" in form:
+        v = str(form.get("tts_voice", "")).strip()
+        keys["tts_voice"] = v if ec.tts_voice_ok(v) else ec.DEFAULT_TTS_VOICE
     save_config({**cfg, **keys})
     return keys
 
@@ -656,6 +662,71 @@ def _azure_accounts_note():
             "again.</span></p>" % "<br>".join(rows))
 
 
+def _voice_card(cfg):
+    """The Reading voice picker, with an audition button per voice.
+
+    The preview deliberately goes straight to /tts with `v=`, bypassing the
+    saved setting: choosing a voice you have not heard is the thing this card
+    exists to prevent, and hearing one should not require saving it first. The
+    sample sentence is not decorative — it ends on a /d/ and carries two more,
+    which is the sound the concatenative system voice swallows and the reason
+    to change voice at all.
+    """
+    cur = str(cfg.get("tts_voice", ec.DEFAULT_TTS_VOICE) or "")
+    if not ec.tts_voice_ok(cur):
+        cur = ec.DEFAULT_TTS_VOICE
+    sample = "The red light turned green, and the crowd moved ahead."
+    opts, buttons = [], []
+    for value, label in ec.TTS_VOICES:
+        opts.append("<option value='%s'%s>%s</option>"
+                    % (html.escape(value, quote=True),
+                       " selected" if value == cur else "",
+                       html.escape(label)))
+        buttons.append(
+            "<button type='button' class='btn small' "
+            "onclick=\"window.ttsPreview(this,'%s')\">&#128266; %s</button>"
+            % (html.escape(value or "-", quote=True),
+               html.escape(label.split(" \u00b7 ")[0])))
+    n, total = ec.tts_cache_size(LIBRARY)
+    cached = ("%d clip%s cached &middot; %.1f MB" % (n, "" if n == 1 else "s",
+                                                     total / 1048576.0)
+              if n else "nothing cached yet")
+    return ("""
+        <div class='card'>
+          <h2 style='margin-top:0'>Reading voice</h2>
+          <p class='hint' style='margin:0 0 10px'>Every &#128266; button in the
+            app &mdash; Reading, dictation, flashcards, the vocabulary lists
+            &mdash; plays through this. The neural voices bill about
+            <b>$16 per million characters</b> off the Azure Speech resource you
+            already use for scoring, and each clip is cached on disk the first
+            time it is played, so replaying a passage costs nothing and starts
+            instantly. Your whole reading library is roughly 181,000 characters
+            &mdash; under $3 even if you play every passage.</p>
+          <label>Voice
+            <select name='tts_voice' style='margin-left:6px;padding:4px'>%s</select></label>
+          <p class='hint' style='margin:10px 0 4px'>Audition without saving
+            &mdash; &ldquo;%s&rdquo;</p>
+          <div style='display:flex;flex-wrap:wrap;gap:6px'>%s</div>
+          <p class='hint' id='tts-cache' style='margin:10px 0 0'>%s</p>
+        </div>
+        <script>
+        // Kept out of SkillStore on purpose: SkillStore.speak plays the SAVED
+        // voice, and this button's whole job is to play one that is not saved.
+        window.ttsPreview=function(btn,v){
+          try{ if(window.__ttsAu) window.__ttsAu.pause(); }catch(e){}
+          var old=btn.innerHTML; btn.innerHTML='\u266b \u2026';
+          var a=new Audio('/tts?v='+encodeURIComponent(v)+'&r=166&text='+
+                          encodeURIComponent(%s));
+          window.__ttsAu=a;
+          var done=function(){ btn.innerHTML=old; };
+          a.onended=done; a.onerror=done;
+          a.play().catch(done);
+        };
+        </script>
+    """ % ("".join(opts), html.escape(sample), " ".join(buttons), cached,
+           json.dumps(sample)))
+
+
 def _settings_panel(msg="", active=""):
     """The Setting Panel — API keys and related config, split out of the
     analysis form so a key can be saved without uploading a recording.
@@ -678,6 +749,7 @@ def _settings_panel(msg="", active=""):
             if msg and active == "settings" else "")
     prompt_forms = "".join(_prompt_form(name, cfg) for name in EDITABLE_PROMPTS)
     storage = _storage_card()
+    voice_card = _voice_card(cfg)
     return ("""
     <section id='settings' class='tabpanel hidden'>
       <h1>Setting Panel</h1>
@@ -731,6 +803,7 @@ def _settings_panel(msg="", active=""):
           <label style='display:block;margin-top:6px'>Kimi key <span class='hint'>· for photo vocabulary capture</span>
             <input type='password' name='kimi_key' placeholder="%s" style='width:100%%'></label>
         </div>
+        %s
         <button type='submit' style='font-size:16px;padding:10px 20px;border-radius:10px;
            border:0;background:var(--accent);color:#08222b;font-weight:700;cursor:pointer'>
            💾 Save settings</button>
@@ -756,7 +829,7 @@ def _settings_panel(msg="", active=""):
     """ % (note, ph(akey), aregion, ph(akey2), aregion2,
            _azure_accounts_note(), cfg.get("azure_allowance_hours", 5),
            html.escape(str(cfg.get("azure_billing_since", "")), quote=True),
-           ph(dkey), ph(ankey), ph(kkey), prompt_forms, storage,
+           ph(dkey), ph(ankey), ph(kkey), voice_card, prompt_forms, storage,
            ec._backup_card()))
 
 
@@ -810,8 +883,18 @@ def _form_panel(msg="", active=""):
     _svc = os.environ.get("TRANSCRIBE_SERVICE_URL", "")
     _ws_url = ((_svc.replace("https://", "wss://").replace("http://", "ws://")
                 .rstrip("/") + "/v1/stream") if _svc else "")
-    # prefill with whatever was used last, so a month folder is typed once
-    last_folder = safe_folder(load_config().get("last_save_folder", ""))
+    # Prefill: a pinned default wins, else whatever was used last, so a month
+    # folder is typed once. Two keys on purpose — `last_save_folder` is rewritten
+    # by every analysis, so without a pin the field drifts to wherever the last
+    # recording happened to go. Presence, not truthiness: pinning the top level
+    # ("") is a real choice and must not read as "no default set".
+    _cfg = load_config()
+    has_pin = "default_save_folder" in _cfg
+    pinned = safe_folder(_cfg.get("default_save_folder", ""))
+    last_folder = pinned if has_pin else safe_folder(_cfg.get("last_save_folder", ""))
+    pin_txt = ("Default: <b>%s</b> &middot; <a href='#' "
+               "onclick='return clearFolderDefault()'>clear</a>"
+               % (ec._esc(pinned) if pinned else "the top level")) if has_pin else ""
     folder_opts = "".join("<option value='%s'></option>" % ec._esc(f)
                           for f in existing_folders())
     return ("""
@@ -843,11 +926,16 @@ def _form_panel(msg="", active=""):
                onclick="var f=document.getElementById('save-folder');
                         f.value=new Date().toISOString().slice(0,7); lookupFiles();"
                >📅 This month</button>
+            <button type='button' class='btn small' style='margin-left:6px'
+               onclick='pinFolder()'
+               title='Start here every time, instead of following the last recording'
+               >📌 Set as default</button>
+            <span id='sf-status' class='hint' style='margin-left:8px'>%s</span>
             <p class='hint' style='margin:6px 0 0'>Created inside
               <code>VideoAudioFiles/</code> if it doesn't exist. Leave blank to save at
               the top level. Nesting works — <code>2026/August</code> is fine. Reports
-              read every folder, so grouping never hides a recording, and the folder
-              you use here is remembered for next time.</p>
+              read every folder, so grouping never hides a recording. This field follows
+              your last recording unless you pin one with <b>Set as default</b>.</p>
           </div>
           <div id='lookup-status' class='hint' style='margin-top:6px'></div>
         </div>
@@ -970,6 +1058,38 @@ def _form_panel(msg="", active=""):
         function saveFolder(){
           var f=document.getElementById('save-folder');
           return f ? f.value : '';
+        }
+        function _hesc(s){ return String(s).replace(/&/g,'&amp;')
+          .replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+        // Pin the folder the form opens in. Without one the field follows the
+        // last recording, which is the right default right up until it isn't.
+        function pinFolder(){
+          var st=document.getElementById('sf-status');
+          var fd=new FormData(); fd.append('folder', saveFolder());
+          fetch('/save_folder_default',{method:'POST',body:fd})
+            .then(function(r){return r.json();})
+            .then(function(j){
+              if(j.error){ st.textContent='Could not save: '+j.error; return; }
+              // show what was actually stored — the server sanitises the path,
+              // so a pasted '/Users/me/x' comes back as plain 'x'
+              var el=document.getElementById('save-folder');
+              if(el) el.value=j.folder;
+              st.innerHTML='Default: <b>'+_hesc(j.folder||'the top level')+
+                '</b> \u00b7 <a href="#" onclick="return clearFolderDefault()">clear</a>';
+            })
+            .catch(function(e){ st.textContent='Could not save: '+e; });
+        }
+        function clearFolderDefault(){
+          var st=document.getElementById('sf-status');
+          var fd=new FormData(); fd.append('clear','1');
+          fetch('/save_folder_default',{method:'POST',body:fd})
+            .then(function(r){return r.json();})
+            .then(function(j){
+              st.textContent=j.error ? ('Could not clear: '+j.error)
+                : 'No default — the field follows your last recording again.';
+            })
+            .catch(function(e){ st.textContent='Could not clear: '+e; });
+          return false;
         }
         function lookupFiles(){
           var inp=document.getElementById('audio-input');
@@ -1240,7 +1360,7 @@ def _form_panel(msg="", active=""):
             o.value=i; o.textContent=s.name; sel.appendChild(o); }); });
       </script>
     </section>
-    """ % (note, ec._esc(last_folder), folder_opts)) + (
+    """ % (note, ec._esc(last_folder), folder_opts, pin_txt)) + (
         "<script>window.LIVE_WS=%r;"
         # flash banner: strip msg from the URL (so a refresh won't repeat it)
         # and auto-dismiss after a few seconds
@@ -1255,6 +1375,11 @@ def _form_panel(msg="", active=""):
 _PRACTICE_JS = r"""
 (function(){
  var S; var SORT={key:'avg',dir:'asc'}; var IPA={}; var _ipaBusy=false;
+ // Which row has its How-to-improve card open, lower-cased. One at a time:
+ // the card is a paragraph and a voice, and two of those at once is noise.
+ // It lives out here so a re-render (a new score, a sort, a filter) rebuilds
+ // the open card instead of closing it.
+ var OPEN=null;
  function base(){ return window.PRACTICE_WORDS||[]; }
  function st(){ return window.SkillStore; }
  function custom(){ return st().get('pw_custom',[]); }
@@ -1291,8 +1416,12 @@ _PRACTICE_JS = r"""
    base().concat(custom()).concat(practised()).forEach(function(w){ w=(''+w).trim(); var lw=w.toLowerCase();
      if(w&&!seen[lw]&&h.indexOf(lw)<0){seen[lw]=1;out.push(w);} }); return out; }
  function body(){ return document.getElementById('pw-body'); }
+ // The last ten attempts, in 88px. It was fourteen in 120, which is a longer
+ // memory than the table is asked for -- what you want off a sparkline is the
+ // shape of the recent run -- and those extra 32px were the ones that pushed
+ // the row past the panel and put the delete button under a scrollbar.
  function curve(a){ if(!a.length) return "<span class='hint'>—</span>";
-   var pts=a.slice(-14),n=pts.length,W=140,H=30,p=3;
+   var pts=a.slice(-10),n=pts.length,W=88,H=30,p=3;
    function xs(i){return n===1?W/2:p+(W-2*p)*i/(n-1);}
    function ys(s){return H-p-(H-2*p)*(s/100);}
    var d=pts.map(function(o,i){return (i?'L':'M')+xs(i).toFixed(1)+' '+ys(o.s).toFixed(1);}).join(' ');
@@ -1308,11 +1437,162 @@ _PRACTICE_JS = r"""
  }
  function num(v){ if(v==null)return "<span class='hint'>—</span>";
    var g=mX(), col=v>=g?'#43c59e':v>=g-15?'#ffb454':'#ff6b6b'; return "<b style='color:"+col+"'>"+v+"</b>"; }
+ // Per-phoneme scores for one word, so the table answers "which sound?" without
+ // having to record again. The chip shows the LATEST reading of each sound and
+ // keeps the running mean beside it for the tooltip: the question this row is
+ // asked is "I drilled that sound, did it move?", and a mean over a dozen
+ // attempts answers it a fortnight late. Both are taken only over the attempts
+ // that share the most recent breakdown's phone sequence -- Azure sometimes
+ // returns a different reading for the same spelling, and /r e d/ against /r e/
+ // would quietly mix two different questions. -1 means Azure declined to score
+ // that phoneme, so it is skipped rather than counted as a zero, and where the
+ // last attempt declined, the most recent one that did score it stands in
+ // rather than the chip blanking out.
+ function phoneStats(a){
+   var withPh=a.filter(function(x){ return x&&x.ph&&x.ph.length; });
+   if(!withPh.length) return null;
+   var last=withPh[withPh.length-1].ph;
+   var seq=last.map(function(p){ return p[0]; }).join(' ');
+   var sum=last.map(function(){ return [0,0]; });
+   var cur=last.map(function(){ return null; });
+   withPh.forEach(function(x){
+     if(x.ph.map(function(p){ return p[0]; }).join(' ')!==seq) return;
+     x.ph.forEach(function(p,i){ if(p[1]>=0){ sum[i][0]+=p[1]; sum[i][1]++; cur[i]=p[1]; } });
+   });
+   return last.map(function(p,i){
+     return {p:p[0], s:cur[i], n:sum[i][1],
+             avg:sum[i][1]?Math.round(sum[i][0]/sum[i][1]):null}; });
+ }
+ // One narrow stack per sound -- the glyph over its latest score -- in a strip that
+ // wraps inside its column. As inline pills on a nowrap cell these let a long
+ // word set the width of the whole table, and the Rec buttons ended up off the
+ // right of the screen; see .pws in the stylesheet.
+ //
+ // The weakest sound carries a ring. Eight coloured cells rank the sounds but
+ // do not point at one, and pointing at one is what this row is for: which
+ // sound do I drill next. Only a sound actually below your bar gets it -- a
+ // ring on the lowest of eight greens would invent a problem.
+ function phoneChips(pm){
+   if(!pm) return '';
+   var g=mX(), worst=-1;
+   pm.forEach(function(o,i){
+     if(o.s!=null && o.s<g && (worst<0 || o.s<pm[worst].s)) worst=i; });
+   return "<div class='pws'>"+pm.map(function(o,i){
+     // --muted is not a variable this app defines (it is --mut), so the
+     // unscored case used to fall back to inherited colour.
+     var c=(o.s==null)?'#8fa6ad':(o.s>=g?'#43c59e':(o.s>=g-15?'#ffb454':'#ff6b6b'));
+     var t=(o.s==null)?'not scored yet':(o.s+" on your last attempt"+
+       (o.n>1?" \u00b7 "+o.avg+" average over "+o.n+" attempts":""));
+     return "<b title='"+t+"' "+
+       "style='background:"+c+"1f;border-bottom-color:"+c+
+       (i===worst?(";box-shadow:0 0 0 1px "+c):'')+"'>"+
+       "<i>"+st().esc(o.p)+"</i><u style='color:"+c+"'>"+
+       ((o.s==null)?'\u2014':o.s)+"</u></b>"; }).join('')+"</div>";
+ }
+
+ // ---- How to improve: one spoken paragraph per word ----
+ //
+ // The table already says WHICH sound is weak. This says what to do about it,
+ // in the form you can act on with your mouth, and it is meant to be heard
+ // rather than read -- so everything here is built out of _PHONE_TIPS, whose
+ // strings are written to survive a text-to-speech engine. Never put IPA, a
+ // slash or an arrow into this text: the voice reads them out literally.
+ var TIPS=window.PRACTICE_TIPS||{};
+ // Longest first, so a two-character symbol is matched before its first half:
+ // scanning for the vowel in "go" must not stop at the schwa inside it.
+ var TIPKEYS=Object.keys(TIPS).sort(function(a,b){ return b.length-a.length; });
+ function tipName(p){ return (TIPS[p]&&TIPS[p][0])||('the '+p+' sound'); }
+ function tipHow(p){ return (TIPS[p]&&TIPS[p][1])||''; }
+ function tipHard(p){ return !!(TIPS[p]&&TIPS[p][2]); }
+ function howText(){ return st().get('pw_howtext',true)!==false; }
+ function stopSay(){ try{ var S2=st(); if(S2&&S2.stopSpeak) S2.stopSpeak(); }catch(_){} }
+ // A word with no attempts has no per-sound scores, but it does have an IPA
+ // string, and that is enough to name the traps in advance. Unknown symbols
+ // (stress marks, a length mark on its own, anything Azure spells differently)
+ // are skipped rather than guessed at.
+ function ipaPhones(ipa){
+   var t=(''+(ipa||'')).replace(/[\/\u02c8\u02cc\.\s]/g,''), out=[], i=0;
+   while(i<t.length){
+     var hit=null;
+     for(var k=0;k<TIPKEYS.length;k++){
+       if(t.substr(i,TIPKEYS[k].length)===TIPKEYS[k]){ hit=TIPKEYS[k]; break; } }
+     if(hit){ out.push(hit); i+=hit.length; } else { i++; }
+   }
+   return out;
+ }
+ function narrative(m){
+   var w=m.word, g=mX(), cap=w.charAt(0).toUpperCase()+w.slice(1), out=[];
+   out.push(cap+'.');
+   if(m.tries) out.push(m.tries+(m.tries===1?' try':' tries')+' so far, averaging '+
+     m.avg+', best '+m.best+', against your bar of '+g+'.');
+   else out.push('You have not recorded this one yet.');
+   var pm=m.pm;
+   if(pm){
+     var scored=pm.filter(function(o){ return o.s!=null; });
+     var weak=scored.filter(function(o){ return o.s<g; })
+                    .sort(function(a,b){ return a.s-b.s; });
+     if(weak.length){
+       out.push('The sound costing you the most is '+tipName(weak[0].p)+', '+weak[0].s+
+         ' last time'+(weak[0].n>1?', '+weak[0].avg+' on average':'')+'. '+tipHow(weak[0].p));
+       if(weak[1]) out.push('Next after that, '+tipName(weak[1].p)+', at '+weak[1].s+'. '+
+         tipHow(weak[1].p));
+       out.push('Say '+w+' three times slowly with that sound stretched out, then once at '+
+         'normal speed, then record it.');
+     } else {
+       out.push('Every sound in it is at or above your bar now, so this one is holding.');
+       var lowest=scored.slice().sort(function(a,b){ return a.s-b.s; })[0];
+       if(lowest) out.push('The lowest is still '+tipName(lowest.p)+' at '+lowest.s+
+         ', if you want somewhere to push.');
+     }
+   } else {
+     // No per-sound scores: either nothing recorded yet, or Azure returned the
+     // attempt without a breakdown. The IPA still names the traps in advance --
+     // but it arrives from /ipa after the first render, so an empty phone list
+     // means "not known yet", never "nothing to worry about".
+     var seen={}, hard=[];
+     var ph=ipaPhones(IPA[w.toLowerCase()]||'');
+     ph.forEach(function(p){ if(tipHard(p)&&!seen[p]){ seen[p]=1; hard.push(p); } });
+     hard=hard.slice(0,2);
+     if(m.tries) out.push('No per-sound breakdown has come back for it yet.');
+     if(!ph.length){
+       out.push('The sounds of it are still loading, so there is nothing to point at here.');
+     } else if(hard.length){
+       out.push('What a Mandarin speaker usually loses marks on in this one: '+
+         hard.map(tipName).join(', and ')+'.');
+       hard.forEach(function(p,i){ out.push((i?'Then ':'Start with ')+tipName(p)+'. '+tipHow(p)); });
+     } else {
+       out.push('Nothing in it is one of the classic traps.');
+     }
+     out.push(m.tries
+       ? 'Record it again and the breakdown will tell you which sound is actually costing you the marks.'
+       : 'Record it once and this will tell you which sound is actually costing you the marks.');
+   }
+   return out.join(' ');
+ }
+ // The card under the row. The text is a transcript of what you just heard,
+ // and it is optional on purpose: reading along teaches you the instruction,
+ // hiding it makes you take it in by ear, which is the harder half. The choice
+ // is stored, so it holds for every word and every session.
+ function howCard(m){
+   var show=howText(), w=st().esc(m.word);
+   return "<div class='card' style='margin:4px 2px 10px'>"+
+     "<div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap"+(show?';margin-bottom:8px':'')+"'>"+
+       "<b style='font-size:15px'>How to improve \u201c"+w+"\u201d</b>"+
+       "<button class='btn small pwhowsay' data-word=\""+w+"\">\ud83d\udd0a Play again</button>"+
+       "<button class='btn small pwhowtext'>"+(show?'\u2611':'\u2610')+" Show text</button>"+
+       "<span style='flex:1'></span>"+
+       "<button class='btn small pwhowclose' style='background:#1f3542'>\u2715 Close</button></div>"+
+     (show ? ("<p style='margin:0;line-height:1.6'>"+st().esc(narrative(m))+"</p>")
+           : ("<p class='hint' style='margin:0'>Text hidden \u2014 take it in by ear. "+
+              "Tick \u201cShow text\u201d to read along.</p>"))+
+     "</div>";
+ }
  function metrics(word){ var a=(st().get('ec_scores',{}))['word:'+word.toLowerCase()]||[];
    var last=a.length?a[a.length-1].s:null;
    var best=a.length?Math.max.apply(null,a.map(function(x){return x.s;})):null;
    var avg=a.length?Math.round(a.reduce(function(x,y){return x+y.s;},0)/a.length):null;
-   return {word:word,arr:a,last:last,best:best,avg:avg,tries:a.length}; }
+   return {word:word,arr:a,last:last,best:best,avg:avg,tries:a.length,
+           pm:phoneStats(a)}; }
  function sortVal(m){ var k=SORT.key; if(k==='word')return m.word.toLowerCase();
    var v=(k==='avg'?m.avg:k==='last'?m.last:k==='best'?m.best:m.tries); return v==null?-1:v; }
  function render(){
@@ -1360,21 +1640,27 @@ _PRACTICE_JS = r"""
      return "<th onclick='PW.sort(\""+k+"\")' style='cursor:pointer"+(center?';text-align:center':'')+"'>"+label+ar+"</th>"; }
    if(!shown.length){ el.innerHTML=summary+fbar+status+"<div class='card'>🎉 Every word is mastered (last "+mN()+" tries ≥ "+mX()+"). Untick the filter to see them all.</div>"; return; }
    var rows=shown.map(function(m){
+     var open=(OPEN===m.word.toLowerCase());
      return "<tr>"+
        "<td><b style='font-size:16px'>"+S.esc(m.word)+"</b></td>"+
-       "<td class='hint' style='font-family:ui-monospace,monospace;white-space:nowrap'>"+S.esc(IPA[m.word.toLowerCase()]||'')+"</td>"+
+       "<td class='pwsnd'><span class='hint' style='font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap'>"+
+         S.esc(IPA[m.word.toLowerCase()]||'')+"</span>"+phoneChips(m.pm)+"</td>"+
        "<td>"+curve(m.arr)+"</td>"+
        "<td style='text-align:center'>"+num(m.last)+"</td>"+
        "<td style='text-align:center'>"+num(m.best)+"</td>"+
        "<td style='text-align:center' class='hint'>"+m.tries+"</td>"+
        "<td style='text-align:right;white-space:nowrap'>"+
-         "<button class='btn small' data-say=\""+S.esc(m.word)+"\">🔊</button> "+
+         "<button class='btn small pwhow' data-word=\""+S.esc(m.word)+"\""+
+           (open?" style='background:var(--accent);color:#08222b;border-color:var(--accent)'":"")+
+           " title='How to improve this word — hear it'>💡</button> "+
+         "<button class='btn small' data-say=\""+S.esc(m.word)+"\" title='Hear the word itself'>🔊</button> "+
          "<button class='btn small rec pwrec' data-word=\""+S.esc(m.word)+"\">● Rec</button> "+
-         "<button class='btn small pwdel' style='background:#1f3542' data-word=\""+S.esc(m.word)+"\">✕</button></td></tr>";
+         "<button class='btn small pwdel' style='background:#1f3542' data-word=\""+S.esc(m.word)+"\">✕</button></td></tr>"+
+       (open?("<tr class='pwhowrow'><td colspan='7' style='padding:0'>"+howCard(m)+"</td></tr>"):"");
    }).join('');
-   el.innerHTML=summary+fbar+status+"<table class='pwt'><tr>"+
-     hd('word','Word')+"<th>IPA</th>"+hd('avg',"Trend (avg · goal "+mX()+")")+hd('last','Last',1)+
-     hd('best','Best',1)+hd('tries','Tries',1)+"<th></th></tr>"+rows+"</table>";
+   el.innerHTML=summary+fbar+status+"<div class='pwtwrap'><table class='pwt'><tr>"+
+     hd('word','Word')+"<th>IPA &middot; per-sound (last)</th>"+hd('avg',"Trend (avg · goal "+mX()+")")+hd('last','Last',1)+
+     hd('best','Best',1)+hd('tries','Tries',1)+"<th></th></tr>"+rows+"</table></div>";
    fetchIPA(ms.map(function(m){return m.word;}));
  }
  function fetchIPA(list){
@@ -1394,6 +1680,19 @@ _PRACTICE_JS = r"""
  document.addEventListener('click',function(e){
    var b=e.target.closest && e.target.closest('.pwdel'); if(!b)return;
    window.PW.del(b.getAttribute('data-word'));
+ });
+ document.addEventListener('click',function(e){
+   var b=e.target.closest && e.target.closest('.pwhow'); if(!b)return;
+   window.PW.how(b.getAttribute('data-word'));
+ });
+ // Inside the open card. Play again re-derives the text rather than caching it,
+ // so a score recorded since it opened is already in what you hear.
+ document.addEventListener('click',function(e){
+   var t=e.target.closest && e.target.closest('.pwhowsay,.pwhowtext,.pwhowclose'); if(!t)return;
+   if(t.classList.contains('pwhowsay')){
+     var m=metrics(t.getAttribute('data-word')); stopSay(); st().speak(narrative(m),0.95); return; }
+   if(t.classList.contains('pwhowtext')){ st().set('pw_howtext', !howText()); render(); return; }
+   OPEN=null; stopSay(); render();
  });
  document.addEventListener('click',function(e){
    var b=e.target.closest && e.target.closest('.pwrec'); if(!b)return;
@@ -1416,8 +1715,23 @@ _PRACTICE_JS = r"""
          if(typeof j.score!=='number' || isNaN(j.score)){
            if(status)status.textContent='That attempt could not be scored — nothing logged.'; return; }
          var sc=Math.max(0,Math.min(100,Math.round(j.score)));
-         window.SkillStore.logScore(key,sc);
+         window.SkillStore.logScore(key,sc,
+           (j.phones||[]).map(function(o){ return [o.p,o.s]; }));
          var msg='<b>'+word+'</b> → '+sc+'/100 logged';
+         // Which sound sank it. A three-phoneme word has nowhere to hide -- one
+         // phoneme at 45 costs the whole word about 18 points -- and without this
+         // the drill can only tell you the number was low again. A phoneme Azure
+         // declined to score comes back as -1, and prints as a dash, not a zero.
+         var ph=j.phones||[];
+         if(ph.length){
+           msg+="<div style='margin-top:6px'>"+ph.map(function(o){
+             var c=(o.s<0)?'var(--muted)':(o.s>=85?'#43c59e':(o.s>=70?'#ffb454':'#ff6b6b'));
+             return "<span style='display:inline-block;margin:3px 5px 0 0;padding:1px 9px;"+
+               "border:1px solid "+c+";border-radius:999px;color:"+c+";font-size:13px;"+
+               "font-variant-numeric:tabular-nums'>/"+st().esc(o.p)+"/ "+
+               ((o.s<0)?'\u2014':o.s)+"</span>";
+           }).join('')+"</div>";
+         }
          // why the number is what it is, when Azure's own dictionary is at fault
          if(j.note) msg+="<div class='hint' style='margin-top:4px'>"+st().esc(j.note)+"</div>";
          if(status)status.innerHTML=msg;
@@ -1427,7 +1741,16 @@ _PRACTICE_JS = r"""
      mr.start(200);
    }).catch(function(){ if(status)status.textContent='Mic permission denied.'; });
  });
- window.PW={ add:function(){ var i=document.getElementById('pw-new'); var v=(i.value||'').trim(); if(!v)return;
+ window.PW={
+   how:function(word){
+     var lw=(''+word).toLowerCase();
+     // Same button again closes it, and silences it -- otherwise the only way
+     // to stop a paragraph you did not want is to wait it out.
+     if(OPEN===lw){ OPEN=null; stopSay(); render(); return; }
+     OPEN=lw; render();
+     stopSay(); st().speak(narrative(metrics(word)),0.95);
+   },
+   add:function(){ var i=document.getElementById('pw-new'); var v=(i.value||'').trim(); if(!v)return;
      var lw=v.toLowerCase();
      if(words().some(function(x){return x.toLowerCase()===lw;})){
        var s=document.getElementById('pw-status'); if(s) s.innerHTML="⚠️ <b>"+st().esc(v)+"</b> is already in your list.";
@@ -1496,6 +1819,73 @@ _PRACTICE_SEED = [
 ]
 
 
+# One sound -> what to call it out loud, and the one thing to change about it.
+# The How-to-improve button reads these through TTS, so every string has to
+# survive being spoken: no slashes, no IPA letters, no arrows, no brackets.
+# The third field marks a sound Mandarin does not have at all, or does not have
+# in that position -- that is what the button leans on for a word with no
+# attempts logged yet, where there are no per-sound scores to point at.
+#
+# Keys are Azure's phoneme symbols, which is what arrives in each attempt's
+# breakdown and what the chips under the IPA already show.
+_PHONE_TIPS = {
+    # --- consonants ---
+    "p": ("the p in pen", "Lips shut, then let it go with a real puff of air, and finish it at the end of a word.", 0),
+    "b": ("the b in bed", "Lips together with the voice already on; softer than p, and it still has to be heard at the end.", 0),
+    "t": ("the t in top", "Tongue tip on the ridge behind your top teeth, then release with a puff.", 0),
+    "d": ("the d in day", "Tongue tip on the ridge behind your top teeth with the voice on, and land it at the end of the word instead of letting it disappear.", 0),
+    "k": ("the k in cat", "Back of the tongue against the soft palate, then a clean puff.", 0),
+    "\u0261": ("the g in go", "Same place as k, but with the voice on and no puff.", 0),
+    "f": ("the f in fun", "Top teeth resting on your lower lip, and blow.", 0),
+    "v": ("the v in very", "Top teeth on your lower lip and buzz. Mandarin has no v, so it drifts towards w.", 1),
+    "\u03b8": ("the th in think", "Tongue tip touching your top teeth and blow, with no voice at all. Not s, not t.", 1),
+    "\u00f0": ("the th in this", "Same tongue position as think, but with the voice buzzing. Not z, not d.", 1),
+    "s": ("the s in see", "Tongue behind the teeth, a thin steady hiss, and hold it long enough to be heard.", 0),
+    "z": ("the z in zoo", "The s position with the voice buzzing. Mandarin has no z at the end of a word, so it collapses into s.", 1),
+    "\u0283": ("the sh in she", "Lips a little rounded, tongue pulled back from where s sits.", 0),
+    "\u0292": ("the s in measure", "Like sh, but with the voice on.", 1),
+    "t\u0283": ("the ch in chair", "t and sh joined into one sound, lips pushed forward.", 0),
+    "d\u0292": ("the j in job", "d and the s in measure joined, with the voice on the whole way through.", 1),
+    "m": ("the m in me", "Lips closed, sound through the nose, and hold it a beat at the end of a word.", 0),
+    "n": ("the n in no", "Tongue tip on the ridge, sound through the nose, tongue staying there.", 0),
+    "\u014b": ("the ng in sing", "Back of the tongue up, nothing touching at the front, and no g on the end.", 0),
+    "l": ("the l in leg", "Tongue tip touches the ridge and the air goes round the sides. At the end of a word the tongue still has to land.", 1),
+    "r": ("the r in red", "Tongue pulls back and floats, touching nothing, lips slightly rounded. It is not the Mandarin r.", 1),
+    "w": ("the w in we", "Round the lips tight first, then open into the vowel.", 0),
+    "j": ("the y in yes", "Tongue high and forward, gliding straight into the vowel.", 0),
+    "h": ("the h in hat", "Just breath through an open throat, with no scrape.", 0),
+    # --- vowels ---
+    "i\u02d0": ("the ee in seat", "Long and smiling, tongue high. The trap is cutting it short into sit.", 1),
+    "i": ("the y in happy", "A short ee, relaxed and unstressed.", 0),
+    "\u026a": ("the i in sit", "Short and relaxed, jaw a little lower than ee, and never as long.", 1),
+    "e": ("the e in bed", "Short and mid, mouth barely open.", 0),
+    "\u025b": ("the e in bed", "Short and mid, mouth barely open.", 0),
+    "\u00e6": ("the a in bad", "Drop the jaw and spread the lips. Wider and longer than bed.", 1),
+    "\u028c": ("the u in cup", "Central and short, mouth relaxed and open.", 1),
+    "\u0251": ("the a in father", "Mouth open, tongue low and back, and long.", 0),
+    "\u0251\u02d0": ("the a in father", "Mouth open, tongue low and back, and long.", 0),
+    "\u0252": ("the o in hot", "Short, rounded and back.", 0),
+    "\u0254": ("the aw in thought", "Round the lips and hold it.", 0),
+    "\u0254\u02d0": ("the aw in thought", "Round the lips and hold it.", 0),
+    "\u028a": ("the oo in book", "Short, with the lips loosely rounded.", 0),
+    "u\u02d0": ("the oo in food", "Long, with the lips pushed forward.", 0),
+    "u": ("the oo in food", "Long, with the lips pushed forward.", 0),
+    "\u0259": ("the a in about", "The weak one. Keep it small and quick. The mistake is giving it a full clear vowel.", 1),
+    "\u025c\u02d0": ("the ir in bird", "Tongue central, lips not rounded, and let the r colour the whole vowel.", 1),
+    "\u025cr": ("the ir in bird", "Tongue central, lips not rounded, and let the r colour the whole vowel.", 1),
+    "\u025a": ("the er in teacher", "A weak r-coloured ending, short, never stressed.", 1),
+    "\u0259r": ("the er in teacher", "A weak r-coloured ending, short, never stressed.", 1),
+    "e\u026a": ("the ay in day", "It moves: start at e and glide up towards ee.", 0),
+    "a\u026a": ("the i in my", "It moves: start at ah and glide up towards ee.", 0),
+    "\u0254\u026a": ("the oy in boy", "It moves: start at aw and glide towards ee.", 0),
+    "\u0259\u028a": ("the o in go", "It moves: start in the middle of the mouth and glide to oo. Not one flat o.", 1),
+    "o\u028a": ("the o in go", "It moves: start in the middle of the mouth and glide to oo. Not one flat o.", 1),
+    "a\u028a": ("the ow in now", "It moves: start at ah and glide to oo.", 0),
+    "\u026a\u0259": ("the ear in here", "ee gliding into the weak vowel.", 0),
+    "e\u0259": ("the air in there", "e gliding into the weak vowel.", 0),
+    "\u028a\u0259": ("the ure in tour", "oo gliding into the weak vowel.", 0),
+}
+
 def _practice_panel(items):
     from collections import Counter
     words = Counter()
@@ -1512,13 +1902,414 @@ def _practice_panel(items):
     ipa_map = {w.lower(): word_ipa(w) for w in top}
     payload = json.dumps(top).replace("</", "<\\/")
     ipa_payload = json.dumps(ipa_map, ensure_ascii=False).replace("</", "<\\/")
+    tips_payload = json.dumps(_PHONE_TIPS, ensure_ascii=False).replace("</", "<\\/")
     return ("<section id='practice' class='tabpanel hidden'>"
             "<h1>Practice your blind spots</h1>"
             "<p class='sub'>Say each word, record it, get an instant Azure score — and every "
             "attempt is logged so you can watch each word improve. Add your own words too.</p>"
             "<div id='pw-body'></div></section>"
-            "<script>window.PRACTICE_WORDS=%s;window.PRACTICE_IPA=%s;%s</script>"
-            % (payload, ipa_payload, _PRACTICE_JS))
+            "<script>window.PRACTICE_WORDS=%s;window.PRACTICE_IPA=%s;"
+            "window.PRACTICE_TIPS=%s;%s</script>"
+            % (payload, ipa_payload, tips_payload, _PRACTICE_JS))
+
+
+_WORDSTORY_JS = r"""
+(function(){
+ var EDIT=null;        // lower-cased word whose form is open, or null
+ var SORT='tries';     // 'tries' | 'gain' -- most said, or most improved
+ var SHOWALL=false;
+ var MSG='';
+ function st(){ return window.SkillStore; }
+ function E(s){ return st().esc(s); }
+ function body(){ return document.getElementById('ws-body'); }
+ function tips(){ return window.PRACTICE_TIPS||{}; }
+ function all(){ return st().get('ec_wordstories',{})||{}; }
+ function minTries(){ var n=parseInt(st().get('ws_min',5),10);
+   if(isNaN(n)) n=5; return Math.max(1,Math.min(50,n)); }
+ // Written enough to stand on its own. Anything short of that stays a draft and
+ // keeps its place at the top of the list -- a half-answered card that looked
+ // finished is how a story quietly becomes three words and a date.
+ function done(s){ return !!(s&&(s.found||'').trim()&&(s.fix||'').trim()&&(s.cue||'').trim()); }
+
+ // ---- the half the app already knows --------------------------------------
+ function attempts(w){
+   var a=(st().get('ec_scores',{}))['word:'+(''+w).toLowerCase()]||[];
+   // logTime rows carry no `s` -- they are timed reads, not scored attempts
+   return a.filter(function(x){ return x && typeof x.s==='number'; });
+ }
+ function mean(a){ if(!a.length) return null;
+   return Math.round(a.reduce(function(x,y){ return x+y.s; },0)/a.length); }
+ function seqOf(ph){ return ph.map(function(p){ return p[0]; }).join(' '); }
+ // Per-sound movement: the earliest breakdown against the latest, over the
+ // attempts that share the LATEST phone sequence. Azure sometimes reads the
+ // same spelling a different way, and lining up /n əʊ d ɪ s t/ against
+ // /n əʊ t ɪ s/ position by position would report a change that never happened.
+ // -1 is Azure declining to score a sound, not a zero, so it is skipped.
+ function moved(a){
+   var wp=a.filter(function(x){ return x.ph && x.ph.length; });
+   if(wp.length<2) return null;
+   var seq=seqOf(wp[wp.length-1].ph);
+   var same=wp.filter(function(x){ return seqOf(x.ph)===seq; });
+   if(same.length<2) return null;
+   var f=same[0], l=same[same.length-1], out=[];
+   l.ph.forEach(function(p,i){
+     var was=f.ph[i][1], now=p[1];
+     if(was<0||now<0) return;
+     out.push({p:p[0], was:was, now:now, d:now-was});
+   });
+   out.sort(function(x,y){ return y.d-x.d; });
+   return out.length?{list:out,from:f.d,to:l.d,n:same.length}:null;
+ }
+ // The biggest step between two consecutive attempts: the take where it
+ // clicked. Worth naming on its own, because it is nearly always the day the
+ // story is actually about -- "noticed" spent three weeks in the low 80s and
+ // then went 81 to 99 in one afternoon.
+ function clicked(a){
+   var best=null;
+   for(var i=1;i<a.length;i++){ var d=a[i].s-a[i-1].s;
+     if(!best||d>best.d) best={d:d,was:a[i-1].s,now:a[i].s,on:a[i].d}; }
+   return (best&&best.d>=8)?best:null;
+ }
+ function stat(w){
+   var a=attempts(w), o={word:w,tries:a.length};
+   if(!a.length) return o;
+   o.first=a[0].s; o.last=a[a.length-1].s;
+   o.best=Math.max.apply(null,a.map(function(x){ return x.s; }));
+   o.from=a[0].d||''; o.to=a[a.length-1].d||'';
+   // Three at each end rather than the single first and last attempt: one take
+   // is a mood, and a story should not be built on the day you had a cold.
+   o.early=mean(a.slice(0,3)); o.now=mean(a.slice(-3)); o.gain=o.now-o.early;
+   o.mv=moved(a); o.jump=clicked(a);
+   return o;
+ }
+ // The practice table's own definition, read-only, so the jump can tell the
+ // truth about where a word went. Both halves live in the store and are clamped
+ // on read there for a reason: N below 1 makes slice(-N) return the whole array.
+ function mastered(w){
+   var a=attempts(w);
+   var n=parseInt(st().get('pw_master_n',3),10); if(isNaN(n)) n=3;
+   n=Math.max(1,Math.min(10,n));
+   var x=parseInt(st().get('pw_master_min',85),10); if(isNaN(x)) x=85;
+   x=Math.max(1,Math.min(100,x));
+   if(a.length<n) return false;
+   return a.slice(-n).every(function(o){ return o.s>=x; });
+ }
+ function snapOf(o){
+   var t=(o.mv&&o.mv.list.length)?o.mv.list[0]:null;
+   return {tries:o.tries,first:o.first,last:o.last,best:o.best,
+           from:o.from,to:o.to,gain:o.gain,
+           mv:t?{p:t.p,was:t.was,now:t.now}:null};
+ }
+
+ // ---- printing ------------------------------------------------------------
+ var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+ function dshort(d){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(''+(d||''));
+   return m ? ((+m[3])+' '+MON[(+m[2])-1]) : ''+(d||''); }
+ function col(v){ return v>=85?'var(--good)':v>=70?'var(--warn)':'var(--bad)'; }
+ function sc(v){ return v==null?"<span class='hint'>—</span>"
+   :"<b style='color:"+col(v)+"'>"+v+"</b>"; }
+ function pname(p){ var t=tips()[p]; return t?t[0]:('the sound /'+p+'/'); }
+ function para(t){ return E(t||'').replace(/\n+/g,'<br>'); }
+ function mvchips(mv,max){
+   if(!mv) return '';
+   // Only sounds that actually moved. A row of ±2s is noise, and the point of
+   // this strip is to hand you the sentence "the /d/ was 30 and it is 100 now".
+   var list=mv.list.filter(function(x){ return Math.abs(x.d)>=5; }).slice(0,max||3);
+   if(!list.length) return '';
+   return list.map(function(x){
+     return "<span class='wsmv' title=\""+E(pname(x.p))+", "+x.was+" then, "+x.now+" now\">"+
+       "<i>/"+E(x.p)+"/</i> <u>"+x.was+"</u> → <b style='color:"+col(x.now)+"'>"+x.now+"</b></span>";
+   }).join('');
+ }
+ function line(o){
+   var b=[o.tries+(o.tries===1?' try':' tries')];
+   if(o.from) b.push(dshort(o.from)+' → '+dshort(o.to));
+   if(o.gain>0) b.push('+'+o.gain+' overall');
+   return b.join(' · ');
+ }
+ // The sentence the ✍️ button drops into the box, so the boring half is never
+ // the reason a story does not get written.
+ // Written to survive being read aloud as well as read: this sentence ends up
+ // inside the answer, and Read it back speaks the answer. No arrows and no
+ // slashed phonemes -- the same rule the How-to-improve tips follow -- so a
+ // sound is named the way the app names it out loud.
+ function numbers(o){
+   var s=o.tries+' tries between '+dshort(o.from)+' and '+dshort(o.to)+
+     '; the word went from '+o.first+' to '+o.last+', best '+o.best+'.';
+   if(o.mv&&o.mv.list.length&&o.mv.list[0].d>=5){ var t=o.mv.list[0];
+     s+=' '+cap(pname(t.p))+' went from '+t.was+' to '+t.now+'.'; }
+   if(o.jump) s+=' It jumped on '+dshort(o.jump.on)+', from '+o.jump.was+' to '+o.jump.now+'.';
+   return s;
+ }
+ function cap(t){ return (''+t).charAt(0).toUpperCase()+(''+t).slice(1); }
+ function narr(o,s){
+   var out=[o.word+'.'];
+   if(s.found) out.push('What was going wrong. '+s.found);
+   if(s.fix) out.push('What I changed. '+s.fix);
+   if(s.cue) out.push('The line to remember. '+s.cue);
+   if(s.snap&&o.last!=null&&s.snap.first!=null)
+     out.push('It was '+s.snap.first+' the first time and it is '+o.last+' now.');
+   return out.join(' ');
+ }
+
+ // ---- the form ------------------------------------------------------------
+ var Q=[
+  ['ws-found','1 · What was going wrong — and what gave it away?',
+   'The discovery. What you were saying instead, and how you found out: a per-sound breakdown, someone repeating it back, your own ear on the playback.',
+   'e.g. I was saying it as if it ended at "notice" — the ‑ed just was not there. The breakdown showed /d/ at 30 with every other sound near 100, so it was one missing sound, not a bad word.'],
+  ['ws-fix','2 · What did you change?',
+   'The fix, in physical terms — where the tongue goes, what you hold longer, what you stop doing. Specific enough to repeat tomorrow.',
+   'e.g. Said it "no-TIST": the middle t tapped almost like a d, the ‑ed as a clean /t/ on the end, and I stopped putting a vowel after it.'],
+  ['ws-cue','3 · One line to remember it by',
+   'What you would say to yourself two seconds before saying the word. Short — this is the one you will actually re-read.',
+   'e.g. noticed = no-TIST. Tap the middle, land the t.']
+ ];
+ function form(o){
+   var s=all()[o.word.toLowerCase()]||{}, w=E(o.word), has=!!s.d;
+   var h="<div class='card wsf' id='ws-form' style='border-left:3px solid var(--accent)'>"+
+     "<div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'>"+
+       "<b style='font-size:19px'>"+w+"</b>"+
+       "<button class='btn small' data-say=\""+w+"\" title='Hear it'>🔊</button>"+
+       "<span class='hint'>"+line(o)+"</span></div>"+
+     (o.mv?"<div style='margin-top:7px'>"+mvchips(o.mv,4)+"</div>":"");
+   Q.forEach(function(q,i){
+     var v=E(i===0?(s.found||''):i===1?(s.fix||''):(s.cue||''));
+     h+="<label for='"+q[0]+"'>"+E(q[1])+"<small>"+E(q[2])+"</small></label>"+
+       (i===2 ? "<input id='"+q[0]+"' type='text' value=\""+v+"\" placeholder=\""+E(q[3])+"\">"
+              : "<textarea id='"+q[0]+"' rows='3' placeholder=\""+E(q[3])+"\">"+v+"</textarea>");
+     if(i===0) h+="<div style='margin-top:6px'>"+
+       "<button class='btn small' onclick='WS.fillNumbers()'>✍️ Add the numbers</button>"+
+       "<span class='hint' style='margin-left:8px'>drops the dates and the per-sound scores into the box</span></div>";
+   });
+   h+="<div style='margin-top:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap'>"+
+       "<button class='btn' onclick='WS.save()'>Save the story</button>"+
+       "<button class='btn small' onclick='WS.cancel()'>Cancel</button>"+
+       "<span class='hint'>Fill all three and it counts as written; leave one and it is kept as a draft.</span>"+
+       (has?"<span style='flex:1'></span><button class='btn small' style='background:#3a2029;color:#ff9db0' "+
+            "onclick=\"WS.del('"+encodeURIComponent(o.word)+"')\">✕ Delete</button>":"")+
+     "</div></div>";
+   return h;
+ }
+
+ // ---- the two lists -------------------------------------------------------
+ function candidate(o){
+   return "<div class='card'>"+
+     "<div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'>"+
+       "<b style='font-size:17px'>"+E(o.word)+"</b>"+
+       "<button class='btn small' data-say=\""+E(o.word)+"\" title='Hear it'>🔊</button>"+
+       "<span class='hint'>"+line(o)+"</span>"+
+       "<span style='flex:1'></span>"+
+       "<button class='btn small' onclick=\"WS.write('"+encodeURIComponent(o.word)+"')\">✍️ Write the story</button>"+
+     "</div>"+
+     "<div style='margin-top:6px;font-variant-numeric:tabular-nums'>"+
+       "<span class='hint'>first</span> "+sc(o.first)+
+       " <span class='hint'>→ latest</span> "+sc(o.last)+
+       " <span class='hint'>· best</span> "+sc(o.best)+
+       (o.jump?" <span class='hint'>· jumped "+o.jump.was+" → "+o.jump.now+" on "+dshort(o.jump.on)+"</span>":"")+
+     "</div>"+
+     (o.mv?"<div style='margin-top:6px'>"+mvchips(o.mv,3)+"</div>":"")+
+     "</div>";
+ }
+ function story(o,s){
+   var ok=done(s), snap=s.snap||{}, w=E(o.word);
+   var since='';
+   if(snap.tries!=null&&o.tries>snap.tries){
+     var d=(o.last!=null&&snap.last!=null)?(o.last-snap.last):null;
+     since=" <span class='hint'>· "+(o.tries-snap.tries)+" more since"+
+       (d!=null?(", "+(d>0?'+':'')+d+" on the last score"):'')+"</span>";
+   }
+   var h="<div class='card"+(ok?'':' wsdraft')+"'>"+
+     "<div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'>"+
+       "<b style='font-size:17px'>"+w+"</b>"+
+       "<button class='btn small' data-say=\""+w+"\" title='Hear it'>🔊</button>"+
+       (ok?"":"<span class='wstag'>draft</span>")+
+       "<span class='hint'>written "+dshort(s.d)+(s.u&&s.u!==s.d?", edited "+dshort(s.u):'')+"</span>"+
+       "<span style='flex:1'></span>"+
+       "<button class='btn small' onclick=\"WS.say('"+encodeURIComponent(o.word)+"')\" title='Read it back'>🔊 Read it back</button>"+
+       "<button class='btn small' onclick=\"WS.practice('"+encodeURIComponent(o.word)+"')\" title='Say it again and score it'>🎯</button>"+
+       "<button class='btn small' onclick=\"WS.write('"+encodeURIComponent(o.word)+"')\">"+(ok?'✍️ Edit':'✍️ Finish it')+"</button>"+
+     "</div>"+
+     "<div style='margin-top:6px;font-variant-numeric:tabular-nums'>"+
+       "<span class='hint'>when you wrote this:</span> "+(snap.tries!=null?snap.tries+' tries, ':'')+
+       sc(snap.first)+" <span class='hint'>→</span> "+sc(snap.last)+since+
+     "</div>"+
+     (snap.mv?"<div style='margin-top:6px'><span class='wsmv'><i>/"+E(snap.mv.p)+"/</i> <u>"+
+        snap.mv.was+"</u> → <b style='color:"+col(snap.mv.now)+"'>"+snap.mv.now+"</b></span></div>":"");
+   if(s.cue) h+="<p class='wscue'>“"+para(s.cue)+"”</p>";
+   if(s.found) h+="<p class='wsq'><b>What was going wrong.</b> "+para(s.found)+"</p>";
+   if(s.fix) h+="<p class='wsq'><b>What I changed.</b> "+para(s.fix)+"</p>";
+   return h+"</div>";
+ }
+
+ // ---- render --------------------------------------------------------------
+ function render(){
+   var el=body(); if(!el) return;
+   var S=all(), min=minTries();
+   var sc_=st().get('ec_scores',{})||{};
+   // Every word with an attempt, plus every word with a story. The second half
+   // matters: a story written for a word you have never recorded would
+   // otherwise save fine and then be invisible, which reads as data loss.
+   var keys={};
+   Object.keys(sc_).forEach(function(k){
+     if(k.indexOf('word:')===0 && (sc_[k]||[]).length) keys[k.slice(5).toLowerCase()]=k.slice(5); });
+   Object.keys(S).forEach(function(k){ if(!keys[k]) keys[k]=(S[k].w||k); });
+   var stats=Object.keys(keys).map(function(k){ return stat(keys[k]); });
+   var written=[], cand=[];
+   stats.forEach(function(o){
+     if(S[o.word.toLowerCase()]) written.push(o);
+     else if(o.tries>=min) cand.push(o); });
+   cand.sort(function(a,b){ return SORT==='gain' ? ((b.gain||0)-(a.gain||0))||(b.tries-a.tries)
+                                                 : (b.tries-a.tries)||((b.gain||0)-(a.gain||0)); });
+   written.sort(function(a,b){
+     var x=S[a.word.toLowerCase()], y=S[b.word.toLowerCase()];
+     var dx=done(x), dy=done(y); if(dx!==dy) return dx?1:-1;   // drafts first
+     return (y.u||y.d||'')<(x.u||x.d||'') ? -1 : 1; });
+   var drafts=written.filter(function(o){ return !done(S[o.word.toLowerCase()]); }).length;
+
+   var h="";
+   if(MSG){ h+="<p class='card' style='border-left:3px solid var(--accent);margin-bottom:14px'>"+MSG+"</p>"; MSG=''; }
+   h+="<div class='card' style='display:flex;gap:10px;align-items:center;flex-wrap:wrap'>"+
+     "<span>Worth a story: at least <select onchange='WS.setMin(this.value)' "+
+       "style='background:var(--panel);color:var(--ink);border:1px solid var(--line);"+
+       "border-radius:7px;padding:3px 6px'>"+
+       [3,5,10,15,20,30].map(function(n){
+         return "<option value='"+n+"'"+(n===min?" selected":"")+">"+n+"</option>"; }).join('')+
+       "</select> tries</span>"+
+     "<span class='hint'>"+cand.length+" waiting · "+written.length+" written"+
+       (drafts?" · "+drafts+" draft"+(drafts>1?'s':''):'')+"</span>"+
+     "<span style='flex:1'></span>"+
+     "<button class='btn small"+(SORT==='tries'?' active':'')+"' onclick=\"WS.sort('tries')\">most said</button>"+
+     "<button class='btn small"+(SORT==='gain'?' active':'')+"' onclick=\"WS.sort('gain')\">most improved</button>"+
+     "</div>";
+
+   if(EDIT){
+     var eo=stat(EDIT); eo.word=(S[EDIT]&&S[EDIT].w)||EDIT;
+     h+=form(eo);
+   }
+
+   h+="<h2 class='plain'>Worth a story</h2>";
+   if(!cand.length){
+     h+="<p class='hint'>Nothing over "+min+" tries without a story. Lower the bar, or drill a word "+
+       "in <b>Practice single word</b> and come back.</p>";
+   } else {
+     var show=SHOWALL?cand:cand.slice(0,6);
+     h+=show.map(candidate).join('');
+     if(cand.length>show.length)
+       h+="<p><button class='btn small' onclick='WS.showAll()'>Show the other "+
+         (cand.length-show.length)+"</button></p>";
+     else if(SHOWALL&&cand.length>6)
+       h+="<p><button class='btn small' onclick='WS.showAll()'>Show fewer</button></p>";
+   }
+
+   h+="<div class='card' style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'>"+
+     "<b>Any other word</b>"+
+     "<input id='ws-pick' list='ws-words' placeholder='a word you have drilled' "+
+       "style='flex:1;min-width:170px;background:var(--panel);color:var(--ink);"+
+       "border:1px solid var(--line);border-radius:8px;padding:6px 10px'>"+
+     "<datalist id='ws-words'>"+
+       stats.filter(function(o){ return o.tries>0; })
+         .sort(function(a,b){ return b.tries-a.tries; }).slice(0,300)
+         .map(function(o){ return "<option value=\""+E(o.word)+"\">"; }).join('')+
+     "</datalist>"+
+     "<button class='btn small' onclick='WS.pick()'>Write one</button></div>";
+
+   h+="<h2 class='plain'>Your stories</h2>";
+   h+= written.length
+     ? written.map(function(o){ return story(o,S[o.word.toLowerCase()]); }).join('')
+     : "<p class='hint'>None yet. Pick a word above — the numbers are already filled in, "+
+       "you write what changed.</p>";
+   el.innerHTML=h;
+ }
+
+ window.WS={
+   setMin:function(v){ st().set('ws_min',parseInt(v,10)||5); SHOWALL=false; render(); },
+   sort:function(k){ SORT=k; render(); },
+   showAll:function(){ SHOWALL=!SHOWALL; render(); },
+   write:function(w){ EDIT=decodeURIComponent(w).toLowerCase(); render();
+     var f=document.getElementById('ws-form');
+     if(f){ f.scrollIntoView({block:'center'}); var a=document.getElementById('ws-found'); if(a)a.focus(); } },
+   pick:function(){ var i=document.getElementById('ws-pick'); var v=((i&&i.value)||'').trim();
+     if(!v) return; window.WS.write(encodeURIComponent(v)); },
+   cancel:function(){ EDIT=null; render(); },
+   fillNumbers:function(){ if(!EDIT) return;
+     var t=document.getElementById('ws-found'); if(!t) return;
+     var s=numbers(stat(EDIT)), v=t.value||'';
+     if(v.indexOf(s)>=0) return;                      // already there
+     t.value=(v.trim()?v.replace(/\s*$/,'')+'\n':'')+s; t.focus(); },
+   save:function(){
+     var w=EDIT; if(!w) return;
+     function val(id){ var e=document.getElementById(id); return e?(e.value||'').trim():''; }
+     var f=val('ws-found'), x=val('ws-fix'), c=val('ws-cue');
+     if(!f&&!x&&!c){ EDIT=null; MSG='Nothing written, so nothing saved.'; render(); return; }
+     var o=stat(w);
+     // update() rather than set(): this store is server-backed and a tab that
+     // has been open a while must not post an old set of stories over one
+     // written on the phone since.
+     st().update('ec_wordstories',{},function(m){
+       m=Object.assign({},m||{});
+       var prev=m[w]||{};
+       m[w]={w:w, found:f, fix:x, cue:c,
+             // The snapshot is frozen at the FIRST save on purpose: it is where
+             // the word stood when you understood it, and the card reads it
+             // against today's numbers to show what has happened since. Editing
+             // the words later must not quietly move that line.
+             snap:prev.snap||snapOf(o),
+             d:prev.d||st().today(), u:st().today()};
+       return m; });
+     var okNow=!!(f&&x&&c);
+     EDIT=null;
+     MSG=okNow ? ('Saved the story for <b>'+E(w)+'</b>.')
+               : ('Kept <b>'+E(w)+'</b> as a draft — it needs all three answers to count as written.');
+     render();
+   },
+   del:function(w){ w=decodeURIComponent(w).toLowerCase();
+     if(!window.confirm('Delete the story for “'+w+'”? The scores and attempts stay.')) return;
+     st().update('ec_wordstories',{},function(m){
+       m=Object.assign({},m||{}); delete m[w]; return m; });
+     EDIT=null; MSG='Deleted the story for <b>'+E(w)+'</b>. Its attempts are untouched.'; render(); },
+   say:function(w){ w=decodeURIComponent(w).toLowerCase();
+     var s=all()[w]; if(!s) return; st().stopSpeak(); st().speak(narr(stat(w),s),0.95); },
+   practice:function(w){ w=decodeURIComponent(w);
+     var lw=w.toLowerCase();
+     // It has attempts, so the practice table already lists it -- unless it was
+     // removed from there once. Lift it back out rather than sending him to a
+     // panel the word is not on.
+     st().update('pw_hidden',[],function(h){
+       return (h||[]).filter(function(x){ return (''+x).toLowerCase()!==lw; }); });
+     var a=document.querySelector("a[data-panel=practice]"); if(a) a.click();
+     window.scrollTo(0,0);
+     // A word with a story written about it is usually a word you have since
+     // beaten, and Hide mastered is on by default -- so the jump can land on a
+     // table the word is deliberately not in. Say which word you came for, and
+     // say where it went, rather than either flipping his filter for him or
+     // letting him hunt down a row that is not there.
+     var s=document.getElementById('pw-status');
+     if(s) s.innerHTML=mastered(lw)&&st().get('pw_hidemastered',false)
+       ? ('\u201c'+E(w)+'\u201d counts as mastered, so it is hidden in this table \u2014 '+
+          'untick <b>Hide mastered</b> to record it again.')
+       : ('From Word stories: <b>'+E(w)+'</b>. Record it and the story keeps score.'); }
+ };
+ window.addEventListener('load',function(){ if(document.getElementById('ws-body')) render(); });
+})();
+"""
+
+
+def _wordstory_panel():
+    """The write-up beside the drill: one short piece per word you have fought.
+
+    Everything it reads is already in the store -- ec_scores carries every
+    attempt, and since Azure started returning per-phoneme breakdowns it also
+    carries which sound moved -- so the panel fills in the numbers and asks
+    only for the part no log can hold: what you changed.
+    """
+    return ("<section id='wordstory' class='tabpanel hidden'>"
+            "<h1>Word stories</h1>"
+            "<p class='sub'>The words you have said the most times, and what actually fixed "
+            "them. Three questions per word — what was going wrong, what you changed, and the "
+            "one line to remember it by. The tries, the dates and the per-sound scores are "
+            "filled in for you.</p>"
+            "<div id='ws-body'></div></section>"
+            "<script>%s</script>" % _WORDSTORY_JS)
 
 
 def _h_attr(s):
@@ -1532,12 +2323,18 @@ def _page(active="summary", msg=""):
     extra_nav = ("<a data-panel='settings'>⚙️ Setting Panel</a>"
                  "<a data-panel='summary'%s>📈 Summary &amp; progress</a>"
                  "<a data-panel='newrec'>➕ New Speaking Analysis</a>"
-                 "<a data-panel='practice'>🎯 Practice single word</a>"
                  % _sum_cls)
+    # These two belong to the daily loop, not to the setup links they used to
+    # sit beside: you look at Speaking vocabulary, you drill what is weak, and
+    # then you write down what fixed it. Kept in that order, directly under it.
+    nav_after = {"vocabspeak":
+                 "<a data-panel='practice'>🎯 Practice single word</a>"
+                 "<a data-panel='wordstory'>📓 Word stories"
+                 "<small>what fixed each one</small></a>"}
     extra_panels = (_settings_panel(msg, active) + _form_panel(msg, active)
-                    + _practice_panel(items))
+                    + _practice_panel(items) + _wordstory_panel())
     return ec.generate_dashboard_html(
-        items, history, extra_nav=extra_nav,
+        items, history, extra_nav=extra_nav, nav_after=nav_after,
         extra_panels=extra_panels, active=active)
 
 
@@ -1660,8 +2457,15 @@ def dictation():
 
 @app.route("/tts")
 def tts():
-    """Server-side text-to-speech using the OS voice (macOS `say`), so playback
-    doesn't depend on the browser's flaky Web Speech engine."""
+    """Server-side text-to-speech, so playback doesn't depend on the browser's
+    flaky Web Speech engine.
+
+    Three tiers, each falling through to the next: an Azure neural voice
+    (cached on disk, so a replay costs nothing and starts instantly), then
+    macOS `say`, then a 404 that sends the browser to Web Speech. The fall-
+    through is the point — a Listen button that does nothing is worse than one
+    that sounds dated, so no failure here is allowed to be fatal.
+    """
     from flask import Response
     import shutil, subprocess, tempfile
     text = (request.args.get("text") or "").strip()[:2000]
@@ -1669,6 +2473,34 @@ def tts():
         rate = max(80, min(300, int(request.args.get("r", "175"))))
     except Exception:
         rate = 175
+
+    # `v` is for the Setting Panel's preview buttons, which have to be able to
+    # audition a voice without saving it. "-" means "the system voice", because
+    # an empty query param is indistinguishable from an absent one and absent
+    # has to keep meaning "whatever is configured".
+    voice = (request.args.get("v") or "").strip()
+    if voice == "-":
+        voice = ""
+    elif not voice:
+        voice = str(load_config().get("tts_voice", ec.DEFAULT_TTS_VOICE) or "")
+    if not ec.tts_voice_ok(voice):
+        voice = ec.DEFAULT_TTS_VOICE
+
+    if text and voice:
+        # The client sends words-per-minute, which is what `say` takes. SSML
+        # wants a percentage off the voice's own natural pace, and 175 is the
+        # neutral the client multiplies against — so the app's usual 0.95
+        # arrives as 166 and leaves as -5%.
+        pct = max(-50, min(100, int(round((rate / 175.0 - 1) * 100))))
+        try:
+            data = ec.azure_tts(text, voice, pct, library=LIBRARY)
+            # Immutable by construction: the URL carries the text, the voice
+            # and the rate, so the same URL can only ever mean the same audio.
+            return Response(data, mimetype="audio/mpeg",
+                            headers={"Cache-Control": "public, max-age=31536000, immutable"})
+        except Exception as e:
+            app.logger.info("azure tts unavailable, falling back to say: %s", e)
+
     say = shutil.which("say")
     if not text or not say:
         return ("", 404)  # browser will fall back to Web Speech
@@ -1830,8 +2662,18 @@ def practice():
                                      % (" ".join(bits) or fault.get("reason", ""))[:180])
             return jsonify(error="Azure couldn't score that recording — it may be "
                                  "silent, cut off, or a different word. Try again.")
+        # The per-phoneme scores — the only part of a single-word drill that is
+        # actionable. "red" is three sounds, so one of them at 45 costs the word
+        # ~18 points, and the word score on its own cannot say which one; over a
+        # long drill that is the difference between "low again" and a target.
+        # Azure returns -1 for a phoneme it declined to score, never 0, and the
+        # browser prints those as "—" rather than as a failure.
+        w0 = (az.get("words") or [{}])[0]
+        pho, pac = w0.get("phones") or [], w0.get("pacc") or []
+        breakdown = ([{"p": ec.phone_ipa(p), "s": s} for p, s in zip(pho, pac)]
+                     if len(pho) == len(pac) else [])
         return jsonify(score=score, accuracy=acc, pron=az.get("pron_score"),
-                       note=note, alias=alias or "",
+                       note=note, alias=alias or "", phones=breakdown,
                        words=[{"w": w["word"], "a": w["accuracy"], "e": w["error"]}
                               for w in az.get("words", [])])
     except Exception as e:
@@ -2270,6 +3112,27 @@ def prompt():
     save_config({**cfg, spec["cfg"]: text})
     _apply_prompts()
     return back("✓ %s saved." % spec["title"])
+
+
+@app.route("/save_folder_default", methods=["POST"])
+def save_folder_default():
+    """Pin — or unpin — the folder New Speaking Analysis opens in.
+
+    Kept apart from `last_save_folder`, which /analyze rewrites on every run:
+    following the last recording is the better default until you actually want
+    one folder to stick, and then it is the thing in the way.
+    """
+    from flask import jsonify
+    cfg = load_config()
+    if (request.form.get("clear") or "") == "1":
+        cfg.pop("default_save_folder", None)
+        save_config(cfg)
+        return jsonify(ok=True, cleared=True)
+    # Sanitised on the way in, not on the way out: what gets stored is exactly
+    # what /analyze will use, so the field can echo it back honestly.
+    folder = safe_folder(request.form.get("folder", ""))
+    save_config({**cfg, "default_save_folder": folder})
+    return jsonify(ok=True, folder=folder)
 
 
 @app.route("/analyze", methods=["POST"])

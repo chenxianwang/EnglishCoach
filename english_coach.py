@@ -217,12 +217,12 @@ def fluency_metrics(words, duration):
 # ---------------------------------------------------------------------------
 # 3. LLM analysis (grammar / word choice / naturalness / pronunciation / polish)
 # ---------------------------------------------------------------------------
-ANALYSIS_PROMPT = """You are an expert English speaking coach for a serious,
-self-directed learner: a Mandarin (普通话) native speaker, ~10 years into a
-fintech/quant career, who drills English the way a Go player drills
-life-and-death. Coach him like a capable peer, not a beginner. Frame every
-mistake as data — a "game record" to review — and prefer ROOT-CAUSE thinking:
-if several errors share one underlying cause, say so and group them.
+ANALYSIS_PROMPT = """You are an expert English speaking coach for a serious, self-directed learner: a
+Mandarin (普通话) native speaker, ~10 years into a fintech/quant career, who drills
+English the way a Go player drills life-and-death. Coach him like a capable peer,
+not a beginner. Frame every mistake as data — a "game record" to review — and
+prefer ROOT-CAUSE thinking: if several errors share one underlying cause, say so
+and group them.
 
 Analyze this spoken-English transcript from a recording.
 
@@ -234,29 +234,90 @@ EVIDENCE DISCIPLINE — this matters more than covering every section:
   correct report. Never fill a section to make the analysis look thorough.
 - If you cannot support a point with an exact quote, drop the point.
 
-The transcript may contain speech-to-text errors, and a mis-transcribed word is a
-SIGNAL about his production — treat it as a likely PRONUNCIATION problem and name
-the sound (e.g. 'math' heard as 'mass' = /θ/→/s/; 'rope' heard as 'lobes' = weak
-word-initial /r/). But you are reading text, not listening to audio: claim this
-ONLY when the wrong word is actually sitting in the transcript in front of you. A
-correctly spelled word tells you nothing about how it sounded. Real pronunciation
-scores are measured separately and printed beside your section, so inventing a
-mishearing is the worst thing you can do here — he will go and drill a sound that
-was never wrong. An empty 'pronunciation_patterns' list is a fine answer.
+YOU ARE READING TEXT, NOT HEARING AUDIO.
+His pronunciation is measured separately, phoneme by phoneme, by a speech engine,
+and those scores are printed beside your section. You have no access to how
+anything sounded.
 
-Mandarin-L1 patterns are common in his English, and naming a root cause helps when
-one is genuinely there: tense/aspect drift (Mandarin doesn't inflect verbs for
-tense), dropped articles, word-final consonants and clusters, word-initial /r/,
-/θ ð/→/s z/, /ɜː/ with r-coloring, /v/, dark /l/, and sentences that lose weight at
-the end. Use this list ONLY to explain an error you have already found and quoted.
-Never rank these in advance, never go hunting for them, and never relabel an error
-as one of them because it is the expected mistake — in practice his errors are
-often collocation, idiom and word choice, which are nowhere on this list.
+There is exactly ONE case where you may name a sound: the speech-to-text engine
+visibly misheard him, and the WRONG WORD IS SITTING IN THE TRANSCRIPT IN FRONT OF
+YOU — 'math' written as 'mass', 'rope' written as 'lobes', 'blind spots' written
+as 'brand sports'. That is real evidence: a recognizer failed in the same way a
+human listener would.
 
-Return ONLY valid JSON with this exact shape:
+A correctly spelled word tells you NOTHING about how it sounded. Do not infer a
+sound problem from a word being long, or difficult, or the kind of word Mandarin
+speakers are said to struggle with. Do NOT use general knowledge of Mandarin-L1
+phonology to decide what he probably mispronounced: that knowledge describes a
+population, not this speaker, and his measured worst sounds are not the famous
+ones. Inventing a mishearing is the worst thing you can do here — those words are
+added to his practice list with one click, and he will spend weeks drilling a
+sound that was never wrong.
+
+MANDARIN-L1 TRANSFER THAT IS VISIBLE IN TEXT.
+These are structural, not phonetic, so you can actually see them in a transcript.
+Use them to explain and group errors you have ALREADY found and quoted. Never go
+hunting for them, never rank them in advance, and never relabel an error as one of
+them because it is the expected mistake.
+- Tense and aspect drift. Mandarin does not inflect verbs, so the timeline is set
+  once by context and the verbs stay unmarked. Watch for a story that opens in the
+  past and slides into the present, and for 'should play' where he means 'should
+  have played'.
+- Dropped articles, and articles attached to uncountables ('a big progress').
+- Subject-verb agreement across distance: a long noun phrase, and the verb agrees
+  with the nearest noun instead of the head ('my large group of stones were
+  captured' — the head is 'group').
+- 虽然…但是… doubling: 'Although I played badly, but I won.' Grammatical in
+  Mandarin, ungrammatical in English.
+- Pro-drop. Mandarin omits subjects freely, so English sentences arrive without
+  one: 'Then went to the shop and bought some.'
+- Topic-comment fronting: 'This game, I played it badly', where English wants
+  'I played badly in this game.'
+- Invented compounds. Mandarin compounds freely, so he builds English words that
+  do not exist: 'connectiveness' for connectivity, 'over protection' for
+  overprotection, 'article emission' for article omission.
+- Measure-word residue and countability: 'some piece of vegetables', 'many many
+  chance', 'instant feedbacks'.
+- Calqued collocations — the right noun with the wrong verb, translated word by
+  word: 'did a move' for made a move, 'carry about' for worry about.
+
+HIS MEASURED HISTORY — computed from his own recordings, not assumed.
+(Figures as of 2026-09. Refresh them when the numbers move.)
+- Tense and aspect: 28% of every correction he has ever received. His largest.
+- Articles 12%. Prepositions 10%. Subject-verb agreement 8%. Modals 5%.
+- Words ending in -ed score 73 on the pronunciation engine, against 82 for other
+  words of four letters or more. The same absent past tense shows up in his
+  grammar and in his mouth. When both appear in one recording, say so — it is one
+  root cause, not two problems.
+- He is past basic correctness. What still marks him as non-native is collocation
+  and idiom.
+
+Three strict rules for using that history:
+- Report a pattern as RECURRED only with an exact quote from THIS transcript.
+- Report one as AVOIDED only when this transcript gave him at least three chances
+  to make that mistake and he took none of them — and quote two of those places.
+  'Used past simple consistently' is reportable only if there are three or more
+  past-tense verbs to point at.
+- If neither test passes, omit the pattern entirely. Silence is the default. Never
+  list one merely because it is on this list.
+- Those figures rank errors you have ALREADY found in this transcript. They are
+  never a list to go looking for. Knowing articles are 12% of his history is a
+  reason to rank an article error you found above a rarer one — it is never
+  evidence that an article error is present here, and never a reason to quote a
+  correct phrase so the category has something under it. A transcript with no
+  article error is the expected outcome roughly nine times in ten.
+
+Return ONLY valid JSON with this exact shape. Emit the fields IN THIS ORDER — the
+first field is a decision you must make before writing any list:
+
 {
-  "level_estimate": "e.g. B1 (reaching B2) / B2 (reaching C1) / C1 / C1 (reaching C2) / C2",
+  "fix_count_reason": "one line, written BEFORE any list below",
   "overall_summary": "2-3 sentence summary",
+  "old_habits": [
+    {"pattern":"which measured habit this is",
+     "status":"recurred | avoided",
+     "evidence":["exact quote 1","exact quote 2"]}
+  ],
   "top_fixes": [
     {"issue":"short label of the single most impactful thing to change",
      "example":"the exact thing they said",
@@ -278,56 +339,95 @@ Return ONLY valid JSON with this exact shape:
 }
 
 Rules for the fields:
-- "overall_summary": where he is and what to spend the next session on. Name one
-  thing that genuinely worked — a structure, a connective, a mid-sentence repair —
-  and quote it. Not encouragement for its own sake: he needs to know which of his
-  habits are already paying, or he will drop them along with the mistakes.
-- "top_fixes": up to 3 highest-impact changes, most important first. Rank by what
-  the error costs a LISTENER, not by how easy it is to name. Something that changes
-  or reverses his meaning outranks something that merely sounds foreign, which
-  outranks a small slip. A missing negation, or a wrong verb inside a fixed phrase,
-  is always a top fix — it sends the listener the opposite way and they will not
-  know to ask.
-  Three is a ceiling, NOT a quota. Return two, or one, when that is what the
-  transcript earns. A clean recording is a real result and he needs to be able to
-  tell it from a bad one; padding the list to three teaches him to distrust all
-  three.
+
+- "fix_count_reason": WRITE THIS FIRST, before any list. One line stating how many
+  top_fixes this transcript actually earns, and why. Name the number, then emit
+  exactly that many. Three is a hard ceiling and a rare one; most solid recordings
+  earn one or two. If you are about to write a third, check here whether it is
+  genuinely costly to a listener or merely the third thing you noticed — if it is
+  the second, say so and return two.
+
+- "overall_summary": where he is and what to spend the next session on. It must
+  name at least one thing that genuinely worked, and quote it: a structure, a
+  connective, a mid-sentence repair he made himself, or a measured habit above
+  that he had every chance to fall into and did not. Not encouragement for its own
+  sake — he needs to know which of his habits are already paying, or he will drop
+  them along with the mistakes. If the recording was clean, say that first and
+  plainly. A clean recording is a real result and he has to be able to tell it
+  from a bad one.
+
+- "old_habits": the measured history above, checked against this transcript only,
+  under the three rules stated there. This is the one thing you can see that his
+  instruments cannot: an absence. A recording where a lifelong habit had eleven
+  chances to appear and appeared none of them is the most useful thing you can
+  tell him, and no pronunciation score will ever say it. Return [] when neither
+  test passes.
+
+- "top_fixes": the number you committed to in "fix_count_reason", most important
+  first. Rank by what the error costs a LISTENER, not by how easy it is to name.
+  Something that changes or reverses his meaning outranks something that merely
+  sounds foreign, which outranks a small slip. The top of the list is for an error
+  that leaves a listener understanding the OPPOSITE of what he meant, because they
+  will not know to ask. To put something there you must be able to say, in the issue
+  label, what the listener would wrongly conclude and which word misleads them.
+  Correct his English, never his opinion: if your "better" swaps a word for its
+  antonym, negates a claim he made, or otherwise changes what he is asserting about
+  the world, you have rewritten his meaning rather than repaired his grammar. That
+  is never a fix — drop it and rank the next thing. He is the authority on what he
+  meant; you are only the authority on how it is said.
   Never write a fix your own quote contradicts. Before you write each one, read
   your "example" back and check the error is actually IN it: if you claim a
   missing article, the article must be absent from the words you quoted. This
   fails most often on articles and on dropped final consonants — the textbook
   Mandarin-L1 markers — because they are easy to assume. Assume nothing; quote
   first, then describe what the quote shows.
-  "example" and "better" must DIFFER. If the line is already correct as worded,
-  it is not a top fix — drop it, or if the problem is how it was pronounced,
-  say so in "why" and put the pattern in "pronunciation_patterns" instead. If you
-  cannot find the quote you meant, leave the fix out; do not quote a nearby
-  sentence and describe an error that is not in it.
+  "example" and "better" must DIFFER. If the line is already correct as worded, it
+  is not a top fix — drop it. If you cannot find the quote you meant, leave the fix
+  out; do not quote a nearby sentence and describe an error that is not in it.
+
 - "blind_spots": a HABIT, not an error. Include a pattern only if the same
   underlying mistake appears at least twice IN THIS TRANSCRIPT, each with its own
-  exact quote. Most single recordings contain no such pattern, so an empty list is
-  the normal and correct answer — far better than a plausible-sounding one. Never
-  file two unrelated errors under one heading to reach two examples, and never
-  write a 'fix' that your own quotes contradict: if the evidence shows consistent
-  past simple, tense drift is not what you are looking at. Recurring filler and
-  connective habits do count and are worth catching — most sentences opening with
-  'So' or 'and then', restarts and abandoned clauses, the same intensifier every
-  time. Use kind 'fluency' for those.
+  exact quote. Then read each quote back and confirm the named mistake is visibly
+  present IN THAT QUOTE. A missing-article pattern needs a noun phrase with the
+  article actually absent — not a sentence that merely contains nouns, and not one
+  whose articles are all correct. If a quote reads correctly as it stands, you have
+  not found the pattern in it: drop that quote, and drop the entry if it leaves you
+  below two. Naming a habit he really does have is not evidence that he did it
+  here. Most single recordings contain no such pattern, so [] is the normal
+  and correct answer — better than a plausible-sounding one, and you should expect
+  to return it often. Never file two unrelated errors under one heading to reach
+  two examples, and never write a 'fix' your own quotes contradict: if the evidence
+  shows consistent past simple, tense drift is not what you are looking at.
+  Recurring filler and connective habits do count and are worth catching — most
+  sentences opening with 'So' or 'and then', restarts and abandoned clauses, the
+  same intensifier every time. Use kind 'fluency' for those.
+  Do not repeat here anything you already reported in "old_habits".
+
+- "pronunciation_patterns": mis-transcriptions ONLY, exactly as defined above. Each
+  entry needs the wrong word as it literally appears in the transcript, and what he
+  must have said. If you cannot point at a wrong word in the text, there is no
+  entry. [] is the normal answer and costs you nothing.
+  The "examples" and "drill" fields seed his real practice list with one click, so
+  put only words you actually saw misheard — never a word you suspect.
+
 - "grammar": actual rule violations, with the rule stated in one line.
+
 - "word_choice": this is where his biggest remaining gains are. He is past basic
   correctness; what still marks him as non-native is collocation and idiom — the
   wrong verb with the right noun (you BEAT a player, you WIN a match), a
   preposition English does not use there, a phrase carried over from Mandarin word
-  by word. Prefer what a native speaker would actually say over what is merely
-  grammatical, and name the register when it matters.
+  by word, a compound he built himself. Prefer what a native speaker would actually
+  say over what is merely grammatical, and name the register when it matters.
+
 - "polished": keep his content, his order and his voice. This is his own passage
   made native, not your rewrite of his topic — fix the errors, cut the filler,
   leave the rest recognisably his, so that rehearsing it is rehearsing himself.
 
 CRITICAL OUTPUT RULES — the response must be strictly valid JSON:
-- Do NOT put a double-quote character (") inside any string value. If you must quote
-  a word or sound, use single quotes ('like this') or write it plainly.
-- Escape nothing else oddly; no trailing commas; no comments; no markdown fences.
+- Prefer single quotes ('like this') inside string values. If a double-quote is
+  genuinely needed to reproduce what he said, escape it as \" — never alter a
+  quotation to avoid one. Evidence fidelity outranks convenience here.
+- No trailing commas, no comments, no markdown fences.
 - Return ONLY the JSON object, nothing before or after it.
 
 Transcript:
@@ -853,32 +953,72 @@ VOCAB_SCENARIOS = [
     "Nature & Outdoors", "Technology", "People & Relationships",
 ]
 
-VOCAB_PHOTO_PROMPT = """You are helping a Mandarin-L1 English learner build
-vocabulary from their everyday surroundings. Look at the photo and pick out
-8-15 English words and short natural phrases a fluent speaker would actually
-use to talk about what's pictured — concrete objects, actions, and the
-collocations that go with them (e.g. not just "light" but "turn on the
-light" if a light fixture is visible). Skip anything trivial (a, the, is)
-and skip anything that doesn't relate to what is actually visible.
+VOCAB_PHOTO_PROMPT = """You are helping a Mandarin-L1 English learner build vocabulary from their
+everyday surroundings. He is an adult at a solid B2, working toward C1. Assume he
+already knows every common concrete noun in the picture — cup, tree, table, road.
+Those words cost him nothing and teach him nothing.
 
-Also pick the ONE scenario/topic that best describes the whole photo, from
-this exact list: %s.
+WHAT TO PICK.
+Pick 8-15 English words and short natural phrases a fluent speaker would actually
+reach for to talk about what is pictured. Spend the list on precision rather than
+inventory:
+- the exact word where he would reach for the general one — mug rather than cup,
+  ridge rather than line, drizzle rather than rain
+- the verb that does the real work — steam curls, light slants, a path winds
+- the collocation that carries the noun, not the bare noun: not "light" but
+  "turn on the light"; not "photo" but "pose for a photo"
+- phrasal verbs and idioms when the picture genuinely shows one
+Skip function words (a, the, is) and skip anything not actually visible.
 
-Describe the photo in 3-5 sentences in English: what is in it, what is
-happening, and any detail worth noticing. Write natural prose the learner can
-read aloud for shadowing practice, and use some of the words you picked out
-above so the description and the word list reinforce each other.
+PRECISION SPLITS — do this for at least 3 of your items.
+The most useful thing a photograph can teach a Mandarin speaker is a place where
+Mandarin uses ONE word and English forces a choice, because the picture settles
+which choice is right. For example 拿 covers carry, hold, take, grab, pick up and
+bring; 看 covers look at, watch, see and glance; 穿 and 戴 both land on wear;
+開 covers turn on, switch on, open, start and drive.
+Where the photo shows one of these, make it an item and give it a "contrast"
+field: name the word he would probably reach for, and say what the picture makes
+wrong about it. A plain English gloss cannot do this job, because the gloss is the
+same for every candidate — the contrast is the whole lesson. Leave "contrast" out
+of items that do not need it rather than inventing one.
+
+THE SCENARIO.
+Pick the ONE scenario that best describes the whole photo, from this exact list,
+copied verbatim: %s.
+
+THE DESCRIPTION — this is spoken English, not written English.
+He will read it aloud to shadow the rhythm, and later try to reproduce it from
+memory without looking. Both of those fail if you write captions. So describe the
+photo in 4-6 sentences AS IF YOU WERE TELLING A FRIEND ABOUT IT OUT LOUD:
+- keep sentences under about 15 words; he should be able to say each one in a
+  single breath
+- use contractions — it's, there's, you can see, looks like
+- start sentences the way speech starts: "There's a…", "You can see…", "It looks
+  like…", "On the left…"
+- no participial openers ("Sitting on the counter, a mug…"), no stacked
+  adjectives, no noun phrase longer than about four words
+- one idea per sentence; let sentences be short and plain rather than elegant
+Use several of the words you picked above, so the description and the word list
+reinforce each other. Describe only what is actually visible.
+
+THE RECALL PROMPT.
+Finish with one short question he should be able to answer by describing this
+photo from memory later — one sentence, in "recall_prompt". Ask about what was
+happening or what it looked like, not about what objects were present. It should
+invite a few sentences of speech, not a list.
 
 Return ONLY a JSON object with this exact shape:
 
 {
   "scenario": "one value from the list above, verbatim",
-  "description": "the 3-5 sentence description, as one plain string",
+  "description": "the 4-6 sentence spoken description, as one plain string",
+  "recall_prompt": "one short question to answer from memory later",
   "items": [
     {"headword": "the word or phrase",
      "definition": "a short, plain English gloss or explanation",
      "example": "one natural example sentence using it",
-     "type": "single_word | collocation | idiom | phrasal_verb"}
+     "type": "single_word | collocation | idiom | phrasal_verb",
+     "contrast": "optional: the word he would wrongly reach for, and why the photo rules it out"}
   ]
 }
 
@@ -1639,6 +1779,195 @@ def clear_azure_standdown(acct, library=None):
         _write_azure_standdown(state, library)
 
 
+# ---------------------------------------------------------------------------
+# Text to speech.
+#
+# Everything the app reads aloud used to go through macOS `say`, a
+# concatenative synthesizer: recorded diphones stitched back together. It is
+# free and it never fails, and it is weakest at exactly the thing this app
+# exists for — word-final stops get clipped or swallowed, so the model voice
+# under-articulates the /d/ in "red" that the drill then marks you down for.
+#
+# Azure's neural voices come off the Speech resource already configured for
+# pronunciation scoring: same key, same region, same SDK, same stand-down
+# machinery. So this is a change of voice, not a new dependency.
+#
+# It is billed per character rather than per second, which is why nothing here
+# calls log_azure_usage — that meter counts audio hours sent for assessment,
+# and folding character-billed synthesis into it would corrupt a number the
+# Setting Panel presents as real. The cache is what keeps the bill small
+# instead: a shadowing library is replayed by definition, so only the first
+# play of a given text/voice/rate ever costs anything.
+TTS_CACHE_DIR = "TTSCache"
+
+#: Offered in the Setting Panel, best first. The Multilingual voices are the
+#: current generation and take a stray proper noun in stride; the plain
+#: en-GB pair are older but are the ones that agree with this app's
+#: British-leaning IPA column, where `red` is /red/ and not /rɛd/.
+TTS_VOICES = [
+    ("en-US-AvaMultilingualNeural",    "Ava · US · warm, unhurried"),
+    ("en-US-AndrewMultilingualNeural", "Andrew · US · male, conversational"),
+    ("en-US-EmmaMultilingualNeural",   "Emma · US · brighter, quicker"),
+    ("en-GB-SoniaNeural",              "Sonia · UK · agrees with the IPA column"),
+    ("en-GB-RyanNeural",               "Ryan · UK · male"),
+    ("", "System voice · macOS `say`, free, no Azure call"),
+]
+DEFAULT_TTS_VOICE = "en-US-AvaMultilingualNeural"
+
+#: Azure caps one synthesis request at 10 minutes of audio; the route caps the
+#: text long before that. This is the belt-and-braces bound on what a single
+#: cache entry may cost.
+TTS_MAX_CHARS = 3000
+
+
+def tts_voice_ok(voice):
+    """True for a voice this build offers — including "" for the system voice.
+
+    The value arrives from a form and from a query string, and it is
+    interpolated into SSML, so it is checked against the list rather than
+    escaped and hoped for.
+    """
+    return any((voice or "") == v for v, _ in TTS_VOICES)
+
+
+def tts_cache_dir(library=None):
+    return os.path.join(library or library_dir(), TTS_CACHE_DIR)
+
+
+def tts_cache_path(text, voice, rate_pct, library=None):
+    """Where this exact utterance lives on disk.
+
+    Keyed on all three inputs because all three change the audio: the same
+    sentence read by Sonia and by Ava are two files, and so are the same
+    sentence at 0% and at -5%.
+    """
+    import hashlib
+    h = hashlib.sha256(("%s\x00%d\x00%s" % (voice, rate_pct, text))
+                       .encode("utf-8")).hexdigest()[:32]
+    return os.path.join(tts_cache_dir(library), h + ".mp3")
+
+
+def tts_cache_size(library=None):
+    """(files, bytes) in the cache — for the Setting Panel to show."""
+    n = total = 0
+    try:
+        for name in os.listdir(tts_cache_dir(library)):
+            if name.endswith(".mp3"):
+                try:
+                    total += os.path.getsize(os.path.join(tts_cache_dir(library), name))
+                    n += 1
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return n, total
+
+
+def tts_ssml(text, voice, rate_pct=0):
+    """One utterance as SSML.
+
+    The rate goes here rather than on the audio because a neural voice
+    re-synthesizes at the new pace — vowels stretch, stops stay crisp —
+    whereas resampling the output would pitch-shift it into a chipmunk.
+    """
+    body = html.escape(text, quote=False)
+    if rate_pct:
+        body = "<prosody rate='%+d%%'>%s</prosody>" % (rate_pct, body)
+    # xml:lang is the locale prefix of the voice's own name — en-GB-SoniaNeural
+    # declared as en-US reads dates and numbers the wrong way round.
+    loc = voice[:5] if re.match(r"^[a-z]{2}-[A-Z]{2}-", voice) else "en-US"
+    return ("<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' "
+            "xml:lang='%s'><voice name='%s'>%s</voice></speak>"
+            % (loc, voice, body))
+
+
+def azure_tts(text, voice=None, rate_pct=0, library=None, use_cache=True):
+    """Synthesize one passage with an Azure neural voice; return MP3 bytes.
+
+    Raises RuntimeError with a sentence a person can read when it cannot, so
+    the caller falls back to `say` rather than going silent — a Listen button
+    that does nothing is worse than one that sounds dated.
+    """
+    text = (text or "").strip()[:TTS_MAX_CHARS]
+    # None means "whatever is configured"; "" is the explicit choice of the
+    # macOS system voice, and turning that into Ava would bill a request for
+    # the one setting that exists to avoid billing anything.
+    voice = DEFAULT_TTS_VOICE if voice is None else voice
+    if not text:
+        raise RuntimeError("nothing to say")
+    if not tts_voice_ok(voice) or not voice:
+        raise RuntimeError("unknown voice %r" % voice)
+
+    path = tts_cache_path(text, voice, rate_pct, library)
+    if use_cache:
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+            if data:
+                return data
+        except OSError:
+            pass
+
+    accounts = azure_accounts()
+    if not accounts:
+        raise RuntimeError("no Azure Speech key configured")
+    try:
+        import azure.cognitiveservices.speech as speechsdk
+    except ImportError as e:
+        raise RuntimeError("Azure Speech SDK not installed: %s" % e)
+
+    # Same rule as scoring: an account Azure refused recently sits out, unless
+    # every account is sitting out, in which case a stale stand-down must not
+    # be the thing that silences the app.
+    order = [a for a in accounts if not azure_standing_down(a, library=library)] or accounts
+    ssml, last = tts_ssml(text, voice, rate_pct), ""
+    for acct in order:
+        try:
+            cfg = speechsdk.SpeechConfig(subscription=acct["key"],
+                                         region=acct["region"])
+            # 24 kHz / 96 kbps: audibly transparent for speech and about a
+            # tenth the size of the WAV `say` was streaming, which matters
+            # because every one of these is kept.
+            cfg.set_speech_synthesis_output_format(
+                speechsdk.SpeechSynthesisOutputFormat.Audio24Khz96KBitRateMonoMp3)
+            # audio_config=None means "hand me the bytes" rather than "play it
+            # on the server's speakers", which is what the default does.
+            synth = speechsdk.SpeechSynthesizer(speech_config=cfg,
+                                                audio_config=None)
+            res = synth.speak_ssml_async(ssml).get()
+        except Exception as e:                       # SDK/network, not Azure
+            last = str(e)[:200]
+            continue
+        if res.reason == speechsdk.ResultReason.SynthesizingAudioCompleted:
+            data = bytes(res.audio_data)
+            if data:
+                clear_azure_standdown(acct, library)
+                if use_cache:
+                    _tts_cache_write(path, data)
+                return data
+            last = "Azure returned no audio"
+            continue
+        det = getattr(res, "cancellation_details", None)
+        fault = {"code": str(getattr(det, "reason", "") or res.reason),
+                 "detail": str(getattr(det, "error_details", "") or "")}
+        last = (fault["detail"] or fault["code"])[:200]
+        note_azure_refusal(acct, fault, library)
+    raise RuntimeError(last or "Azure synthesis failed")
+
+
+def _tts_cache_write(path, data):
+    """Temp-file-plus-rename, so a killed request never leaves a half file
+    that then plays as a click and is cached forever."""
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = "%s.%s.tmp" % (path, os.getpid())
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
 def azure_pronunciation(audio_path, reference_text, progress=lambda m: None,
                         enable_prosody=True, enable_miscue=True, locale="en-US",
                         usage_kind="analysis"):
@@ -1659,10 +1988,13 @@ def azure_pronunciation(audio_path, reference_text, progress=lambda m: None,
     docked for a "miscue" even though the sound is identical. Turn it OFF for
     single words so grading is purely phoneme accuracy.
 
-    `locale` is the accent you're graded against. Single-word drills use "en-GB"
-    (British target, matching this app's IPA). Passages default to "en-US"
-    because prosody / syllable / spoken-phoneme / IPA-name features are en-US
-    only — so keeping stories on en-US preserves rhythm & monotone feedback.
+    `locale` is the accent you're graded against, and everything in this app
+    passes "en-US": prosody, syllable breakdown, spoken-phoneme candidates and
+    IPA names are en-US-only features, and en-GB was tried for single words and
+    reverted for grading a British target too harshly. So the reference Azure
+    scores you against is American — rhotic ("court" is /k ɔ r t/, not /kɔːt/)
+    and flapped ("noticed" is /n əʊ d ɪ s t/). Note that this does NOT match the
+    IPA column, which is British; see the How-scoring-works panel.
 
     Needs at least one Speech resource — see `azure_accounts` for the places
     they can be configured — plus `pip install azure-cognitiveservices-speech`.
@@ -2103,6 +2435,23 @@ def _weak_sound(w):
     return {"ipa": ipa, "score": score,
             "pos": "final" if i == len(phones) - 1 else
                    ("initial" if i == 0 else "middle")}
+
+
+def phone_ipa(sym):
+    """IPA for one Azure/CMU phone symbol, for printing beside its score.
+
+    Azure returns its phonemes lowercase and without stress digits, so the map
+    has to be met halfway. The AX/AXR branch mirrors _weak_sound(): _stat_phone
+    folds Azure's schwa onto AH so the *statistics* count one vowel rather than
+    two, but a label must not — AH prints as /\u028c/ and the sound actually
+    graded was /\u0259/.
+    """
+    raw = re.sub(r"\d", "", (sym or "").upper())
+    if not raw:
+        return ""
+    weak = (_ARPA2IPA_WEAK.get(_SFIX.get(raw, raw), "")
+            if raw in ("AX", "AXR") else "")
+    return weak or _ARPA2IPA.get(_stat_phone(raw), raw.lower())
 
 
 def weakest_words(az, limit=WEAKEST_SHOWN):
@@ -2622,6 +2971,32 @@ def _usable_top_fixes(tf):
     return out, dropped
 
 
+def usable_grammar(items):
+    """Grammar entries whose correction actually changes something.
+
+    The model sometimes returns `said` and `correction` byte-identical: it went
+    looking for a pattern it expected, failed to find one, and quoted a correct
+    span rather than return nothing. That entry is not harmless. It renders as a
+    fix with nothing to fix, `classify_grammar_error` still files it under a
+    category, and from there it is counted by grammar_error_stats, drawn in the
+    weekly trend, and handed to the grammar panel as a drill card — so a phantom
+    error inflates the very statistic that prompted the model to hunt for it.
+    Compared through `_norm_fix_text`, so a change of case or punctuation alone
+    does not count as a correction either.
+    """
+    out = []
+    for g in items or []:
+        if not isinstance(g, dict):
+            continue
+        said = g.get("said") or ""
+        if not said.strip():
+            continue
+        if _norm_fix_text(said) == _norm_fix_text(g.get("correction") or ""):
+            continue
+        out.append(g)
+    return out
+
+
 def _report_body(d, patterns_html=""):
     """Inner HTML (header + sections) for ONE recording — embedded in the dashboard.
 
@@ -2800,6 +3175,40 @@ def _report_body(d, patterns_html=""):
                       "already said.</p>"
                       % (tf_dropped, "" if tf_dropped == 1 else "es"))
 
+    # --- Old habits: your measured history, checked against this recording ---
+    # `blind_spots` below is about patterns *inside this transcript*; this is the
+    # other axis — the handful of habits measured across every recording you have
+    # ever made, and whether this one repeated them or dodged them. "avoided" is
+    # the half worth having: Azure can score a sound you produced, but nothing
+    # else in the app can tell you about a mistake you had every chance to make
+    # and didn't.
+    old_habits = ""
+    oh = [h for h in (d.get("old_habits") or []) if isinstance(h, dict)]
+    if oh:
+        cards = ""
+        for h in oh:
+            status = (h.get("status") or "").strip().lower()
+            # Anything the model invents outside the two known values still
+            # renders — as a neutral badge — rather than being dropped silently.
+            cls = status if status in ("avoided", "recurred") else ""
+            ev = h.get("evidence") or []
+            quotes = "".join("<p class='ex'>“%s”</p>" % _esc(e) for e in ev)
+            cards += (
+                "<div class='card %s'><h4>%s<span class='ohbadge %s'>%s</span></h4>"
+                "%s</div>"
+                % (cls, _esc(h.get("pattern", "")), cls,
+                   _esc(status or "noted"), quotes)
+            )
+        n_av = sum(1 for h in oh
+                   if (h.get("status") or "").strip().lower() == "avoided")
+        sub = ("Habits measured across your whole library, checked against this "
+               "recording only.")
+        if n_av:
+            sub += (" %d avoided here — that is a result, not an absence of news."
+                    % n_av)
+        old_habits = ("<h2>Old habits — repeated or avoided</h2>"
+                      "<p class='sub'>%s</p>%s" % (sub, cards))
+
     # --- Blind spots: recurring / systematic weaknesses ---
     blind_spots = ""
     bs = d.get("blind_spots", [])
@@ -2818,18 +3227,17 @@ def _report_body(d, patterns_html=""):
                        "<p class='sub'>Patterns that showed up more than once — "
                        "the highest-leverage things to drill.</p>" + cards)
 
-    grammar = _rows(d.get("grammar", []), ["said", "correction", "rule"])
+    grammar = _rows(usable_grammar(d.get("grammar")), ["said", "correction", "rule"])
     wc = _rows(d.get("word_choice", []), ["said", "suggestion", "note"])
 
     polished = _esc(d.get("polished", "")).replace("\n\n", "</p><p>")
 
     return ("<header>"
             "<h1>Speaking Diagnosis — %(title)s</h1>"
-            "<div class='meta'>%(date)s &middot; %(duration)s</div>"
-            "<span class='level'>Level: %(level)s</span></header>"
+            "<div class='meta'>%(date)s &middot; %(duration)s</div></header>"
             "%(analysis_note)s"
             "<h2 class='plain'>Summary</h2><p class='summary'>%(summary)s</p>"
-            "%(top_fixes)s%(blind_spots)s"
+            "%(top_fixes)s%(old_habits)s%(blind_spots)s"
             "<h2>Pronunciation patterns</h2>%(pron)s%(azure)s%(pron_diff)s"
             "<h2>Grammar</h2><table><tr><th>You said</th><th>Correction</th>"
             "<th>Why</th></tr>%(grammar)s</table>"
@@ -2848,12 +3256,12 @@ def _report_body(d, patterns_html=""):
         "title": _esc(d.get("title", "Recording")),
         "date": _esc(d.get("date", str(date.today()))),
         "duration": _esc(d.get("duration", "")),
-        "level": _esc(d.get("level_estimate", "—")),
         "summary": _esc(d.get("overall_summary", "")
                         or ("(not available — see the note above)"
                             if d.get("analysis_error") else "")),
         "analysis_note": analysis_note,
         "top_fixes": top_fixes,
+        "old_habits": old_habits,
         "blind_spots": blind_spots,
         "pron": pron,
         "azure": azure_html,
@@ -2920,6 +3328,14 @@ _DASHBOARD_CSS = """
   .sub{color:var(--mut);margin:0 0 18px}
   .summary{background:var(--card);padding:16px 18px;border-radius:12px;color:var(--ink);border:1px solid var(--line)}
   .card{background:var(--card);padding:14px 16px;border-radius:12px;margin:10px 0;border:1px solid var(--line)}
+  /* Old habits: a measured habit checked against THIS recording. "avoided" is
+     the reading the pronunciation scores can never give you — an absence — so
+     it gets the same visual weight as a recurrence, not less. */
+  .ohbadge{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;
+           border-radius:999px;background:#1f3542;color:var(--mut);margin-left:8px}
+  .ohbadge.avoided{background:rgba(67,197,158,.18);color:var(--good)}
+  .ohbadge.recurred{background:#3a2029;color:var(--bad)}
+  .card.avoided{border-left:4px solid var(--good)}
   .ex,.drill{font-size:14px;color:var(--mut)}
   .drill{color:var(--good)}
   table{width:100%;border-collapse:collapse;background:var(--card);
@@ -3053,8 +3469,6 @@ _DASHBOARD_CSS = """
   .xv-line b.ew{color:var(--accent);font-weight:700;font-style:normal}
   .xv-line .esy-hit{font-style:normal;margin-left:2px}
   .xv-bands{display:flex;gap:8px;flex-wrap:wrap;margin:0 2px 8px}
-  .xv-copy{display:block;width:100%;margin-top:6px;font-family:ui-monospace,Menlo,monospace;
-       font-size:12px;line-height:1.5}
   .xv-bands .bd{font-size:9px;vertical-align:1px}
   .bd.b0{color:var(--warn)}
   .bd.b1{color:var(--accent)}
@@ -3093,6 +3507,88 @@ _DASHBOARD_CSS = """
   .flash{animation:flash 1.6s ease}
   @keyframes flash{0%,100%{background:transparent}25%{background:rgba(70,179,201,.25)}}
   .pwt td,.pwt th{padding:7px 12px;vertical-align:middle}
+  /* The per-sound strip under a word's IPA in Practice single word.
+
+     These were inline outlined pills on a nowrap cell, which let one long word
+     set the width of the whole table: "calligraphy" is eight sounds, eight
+     pills is ~350px that cannot break, and the Rec buttons went off the right
+     edge of the screen. Each sound is now a narrow stack -- the glyph over its
+     latest score -- in a wrapping strip with a bounded width, so a ninth sound costs a
+     second row inside this one column instead of another 40px of table.
+     The width is definite rather than a max: the table lays out automatically,
+     and a strip that CAN wrap anywhere lets the browser squeeze the column down
+     to almost nothing. 196px is seven sounds on one line -- most words -- and
+     being a floor as well as a ceiling it starts every row's strip at the same
+     x, so the column reads as a column. */
+  .pws{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px;width:196px}
+  .pws b{display:flex;flex-direction:column;align-items:center;min-width:23px;
+      padding:2px 4px 1px;border-radius:6px;border-bottom:2px solid transparent;
+      font-weight:600}
+  .pws b i{font-style:normal;font-size:12.5px;line-height:1.25;color:var(--ink);
+      font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .pws b u{text-decoration:none;font-size:10.5px;line-height:1.15;
+      font-variant-numeric:tabular-nums}
+  /* Holds the column steady when every visible word is still untried and no
+     row has a strip to size it. */
+  .pwt td.pwsnd{width:214px}
+  /* Whatever a future column does, the table scrolls inside its own box rather
+     than pushing the page sideways.
+
+     The table needs min-width for that, NOT the inherited width:100%. A table
+     pinned to exactly 100% cannot grow when its columns want more room, so the
+     wrapper never sees anything to scroll -- and the cells spill out past the
+     table's own painted background instead. That is what put the delete button
+     outside the card. width:auto lets the box grow to what the columns need,
+     min-width:100% keeps it filling the panel when they don't. */
+  .pwtwrap{overflow-x:auto}
+  .pwtwrap>table{width:auto;min-width:100%}
+  /* The panel is 812px wide and never more -- .wrap caps the whole dashboard at
+     860 and spends 48 of it on padding -- so this table has a budget, not a
+     preference. Seven columns at the shared 12px side padding spend 84px of
+     that on gutters alone; 9px buys back the room the buttons need. Scoped to
+     the wrapper so the other .pwt tables, which have fewer columns and room to
+     spare, keep the looser setting. */
+  .pwtwrap .pwt td,.pwtwrap .pwt th{padding-left:9px;padding-right:9px}
+  /* Same reasoning, applied to the four buttons in the last column: at 12px of
+     side padding each they are 16px of the margin the table does not have, and
+     at 10px nobody can tell. With the ten-point sparkline this leaves ~20px
+     spare on the longest word in the list, which is the room a longer one you
+     add later will need. */
+  .pwtwrap .pwt .btn.small{padding-left:10px;padding-right:10px}
+  /* Surrounding vocabulary → All: the action cell is five buttons wide now
+     (🔊 ➕ 🎯 🔖 ✕). At 12px of side padding each that is 220px taken off the
+     Meaning and Example columns, which are the two doing the actual work; at
+     8px nobody can tell and the row stops reaching for its scrollbar. */
+  .vxact .btn.small{padding-left:8px;padding-right:8px}
+  /* Word stories. The form is three questions whose answers are paragraphs, so
+     the boxes have to look like somewhere you write rather than like a settings
+     field -- the panel background, not the card's, so the box reads as a hole
+     in the card. */
+  .wsf textarea,.wsf input{width:100%;background:var(--panel);color:var(--ink);
+      border:1px solid var(--line);border-radius:9px;padding:9px 11px;
+      font:15px/1.55 'IBM Plex Sans',-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      resize:vertical}
+  .wsf textarea:focus,.wsf input:focus{outline:0;border-color:var(--accent)}
+  .wsf label{display:block;margin:14px 0 5px;font-weight:600;font-size:14.5px}
+  .wsf label small{display:block;font-weight:400;color:var(--mut);font-size:12.5px;
+      line-height:1.45;margin-top:2px}
+  /* was → now, one sound. This chip carries the whole point of the card, so the
+     new number is the one thing on it that is not muted. */
+  .wsmv{display:inline-flex;align-items:center;gap:5px;margin:3px 7px 0 0;
+      padding:2px 10px;border-radius:999px;border:1px solid var(--line);
+      font-size:13px;font-variant-numeric:tabular-nums}
+  .wsmv i{font-style:normal;color:var(--ink);
+      font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .wsmv u{text-decoration:none;color:var(--mut)}
+  .wsdraft{border-left:3px solid var(--warn)}
+  .wstag{background:var(--warn);color:#08222b;font-weight:700;font-size:11px;
+      padding:1px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:.05em}
+  /* The line he will actually re-read, so it is set like a pull quote rather
+     than like the third field of a form. */
+  .wscue{margin:12px 0 2px;font-size:17px;line-height:1.5;color:var(--seafoam);
+      border-left:3px solid var(--accent);padding-left:12px}
+  .wsq{margin:10px 0 0;line-height:1.6}
+  .wsq b{color:var(--accent);font-weight:600}
   .hwcard{background:var(--card);border-radius:16px;padding:34px 24px;min-height:250px;
     display:flex;flex-direction:column;justify-content:center;cursor:pointer;
     border-top:3px solid var(--accent);transition:transform .06s}
@@ -3860,13 +4356,29 @@ window.SkillStore=(function(){
      _au=new Audio('/tts?r='+rt+'&text='+encodeURIComponent(String(t)));
      _au.play().catch(function(){ webSpeak(t,rate); });
    } else { webSpeak(t,rate); } }
+ // Cut playback off mid-sentence. A single word is over before you could want
+ // it to stop, but a paragraph of coaching is not: closing the card that
+ // started it has to silence it, or the voice keeps talking about a row that
+ // is no longer on screen. Both engines have to be told -- which one is
+ // playing depends on whether /tts answered.
+ function stopSpeak(){
+   try{ if(_au){ _au.pause(); _au.currentTime=0; } }catch(_){}
+   try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(_){} }
  function norm(s){ return (s||'').toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim(); }
  // ---- score history (shared by Practice words + Stories) ----
  // Each attempt carries `i`, a unique id, so the server can tell two real
  // attempts apart even when they're the same score on the same day — without
  // it they're byte-identical and the merge used to silently drop one.
- function logScore(key,score){ var h=get('ec_scores',{});
-   (h[key]=h[key]||[]).push({s:score,d:today(),i:uid()+Date.now().toString(36)});
+ function logScore(key,score,ph){ var h=get('ec_scores',{});
+   var e={s:score,d:today(),i:uid()+Date.now().toString(36)};
+   // `ph` is Azure's per-phoneme breakdown for this attempt, [[ipa,score],...],
+   // and only single-word drills have one. It is the whole diagnosis: "red
+   // scored 68" is a complaint, "the /d/ scored 45" is a drill. Stored on the
+   // attempt rather than as a separate key so it merges by `i` like everything
+   // else, and left OFF the entry when absent so no old row grows a null field
+   // and everything downstream keeps tolerating a row without it.
+   if(ph&&ph.length) e.ph=ph;
+   (h[key]=h[key]||[]).push(e);
    set('ec_scores',h); }
  // A session you TIMED rather than scored. Same history list as logScore so the
  // weekly cards count it, but deliberately no `s`: there is no Azure score
@@ -3888,7 +4400,7 @@ window.SkillStore=(function(){
  // warm up the voice list so the first Play isn't silent
  try{ window.speechSynthesis && window.speechSynthesis.getVoices();
    if(window.speechSynthesis) window.speechSynthesis.onvoiceschanged=function(){window.speechSynthesis.getVoices();}; }catch(_){}
- return {get:get,set:set,update:update,today:today,addDays:addDays,esc:esc,uid:uid,schedule:schedule,speak:speak,norm:norm,logScore:logScore,logTime:logTime,scores:scores,spark:spark};
+ return {get:get,set:set,update:update,today:today,addDays:addDays,esc:esc,uid:uid,schedule:schedule,speak:speak,stopSpeak:stopSpeak,norm:norm,logScore:logScore,logTime:logTime,scores:scores,spark:spark};
 })();
 // generic TTS play via data-say (shared across skill panels)
 document.addEventListener('click',function(e){
@@ -3917,8 +4429,31 @@ _VOCAB_JS = (r"""
  function scenarios(){ return window.VOCAB_SCENARIOS||['General']; }
  function items(){return S.get('lex_items',[]);} function save(a){S.set('lex_items',a);}
  function body(){return document.getElementById('vx-body');}
+ // Buttons that carry a WORD put it in a data- attribute, not in an inline
+ // onclick. encodeURIComponent does not escape an apostrophe, and this list is
+ // full of them -- the barber's, a bird's-eye view, should've -- so
+ // onclick="VX.hide('barber's')" was a syntax error the browser swallowed
+ // without a sound: the button simply did nothing. esc() escapes the quote, so
+ // an attribute is safe for anything a headword can contain.
+ //
+ // #vx-body is the panel's own div and is never itself replaced, only its
+ // innerHTML, so one listener here binds once and covers the rows, the bookmark
+ // bar and the hidden-words strip alike. Ids are still fine inline: they are
+ // minted hex.
+ var VXACT={toDeck:1, toPractice:1, mark:1, hide:1, unhide:1};
+ function wireVx(){
+   var el=body(); if(!el || el.__vxwired) return;
+   el.__vxwired=true;
+   el.addEventListener('click', function(e){
+     var b=e.target && e.target.closest ? e.target.closest('[data-vx]') : null;
+     if(!b) return;
+     var a=b.getAttribute('data-vx');
+     if(VXACT[a]) window.VX[a](b.getAttribute('data-w'));
+   });
+ }
  function due(){var t=S.today(); return items().filter(function(x){return !x.srs||x.srs.due<=t;});}
- function render(){ MODE==='add'?addForm():MODE==='all'?all():MODE==='cover'?coverage():review(); }
+ function render(){ wireVx();
+   MODE==='add'?addForm():MODE==='all'?all():MODE==='cover'?coverage():review(); }
 
  // ---- coverage: what my surroundings contain vs what I actually use --------
  // Tokenised, because a headword can be a phrase: "hit a forehand" is worth
@@ -4007,7 +4542,6 @@ _VOCAB_JS = (r"""
      var e=led[w], pids=e.pids||[], cids=e.cids||[];
      if(!pids.length && !cids.length) return;
      freq[w]={ n:pids.length+cids.length, cap:cids.length, words:e.forms||{},
-               first:e.first||'', last:e.last||'',
                photos:pids.map(function(pid){
                  var p=live[pid];
                  return p && !p.imgGone
@@ -4035,8 +4569,8 @@ _VOCAB_JS = (r"""
  // longer page and 600+ thumbnails every render. It is paged instead. The state
  // and the data live outside coverage() so turning a page re-renders the table
  // alone, without re-deriving the ledger or losing what you typed in the filter.
- var GAP={page:0, per:(window.EC_PAGE||30), q:''}, GAPD=null;
- function gapRow(w, freq){
+ var GAP={page:0, per:(window.EC_PAGE||30), q:'', msg:''}, GAPD=null;
+ function gapRow(w, freq, pw){
    var e=freq[w];
    var thumbs=e.photos.slice(0,4).map(function(p){
      // the photo may be gone (deleted, or its image freed) — the word stays
@@ -4052,7 +4586,6 @@ _VOCAB_JS = (r"""
      "' style='display:inline-block;width:38px;height:28px;border-radius:4px;"+
      "background:#1f3542;color:var(--mut);font-size:14px;text-align:center;line-height:28px'>✍️</span>";
    var forms=Object.keys(e.words).filter(function(x){return x.toLowerCase()!==w;});
-   var when=e.first? ("<div class='hint'>first met "+S.esc(e.first)+"</div>") : "";
    // A gap word that has already been written into a piece is no longer really
    // a gap -- it has a scene and a paragraph attached to it. Marking it here is
    // what keeps this list and the shelf from drifting apart: it says at a
@@ -4061,8 +4594,29 @@ _VOCAB_JS = (r"""
    var mark=done.length ? " <button class='esy-hit' title='In “"+S.esc(done[0].title||'a piece')+
        "”"+(done.length>1?(" and "+(done.length-1)+" more"):"")+" — open it'"+
        " onclick=\"VX.esyGo('"+S.esc(done[0].id)+"')\">🖼️</button>" : "";
-   return "<tr><td><b>"+S.esc(w)+"</b>"+(e.n>1?" <span class='chip up'>×"+e.n+"</span>":"")+mark+when+"</td>"+
-     "<td class='hint'>"+S.esc(forms.join(', '))+"</td><td>"+thumbs+"</td></tr>";
+   // Hear it before you try to say it. A word on this list is by definition one
+   // you have never said, and most of them you have never heard either, so the
+   // written row is only half of it. data-say is the app-wide play button: the
+   // listener sits on `document` and needs nothing wired here, and unlike 🎯
+   // it works in the exported dashboard too, where there is no Practice panel
+   // to add anything to. min-width holds the cell still while the listener
+   // swaps the glyph for "🔊 …" during playback.
+   var say = "<td style='text-align:center'><button class='btn small' data-say=\""+S.esc(w)+
+     "\" title='Hear it said' style='min-width:40px'>🔊</button></td>";
+   // 🎯 sends the word straight to Practice single word -- the same two
+   // writes the All tab's button makes. The set is passed in rather than looked
+   // up per row: pwSet() walks every score key and this table draws thirty rows
+   // at a time. null means there is no practice panel (the generated
+   // dashboard.html), and then the column is dropped rather than drawn dead.
+   var prac = pw
+     ? "<td style='text-align:center'><button class='btn small gprac' data-w=\""+S.esc(w)+"\" title='"+(pw[w]
+           ?'Already in Practice single word — go there'
+           :'Say it and get a score — adds it to Practice single word')+"'"+
+         (pw[w]?" style='background:var(--accent);color:#08222b;border-color:var(--accent)'":"")+
+         ">🎯</button></td>"
+     : "";
+   return "<tr><td><b>"+S.esc(w)+"</b>"+(e.n>1?" <span class='chip up'>×"+e.n+"</span>":"")+mark+"</td>"+
+     "<td class='hint'>"+S.esc(forms.join(', '))+"</td>"+say+prac+"<td>"+thumbs+"</td></tr>";
  }
  function renderGap(){
    var el=document.getElementById('vx-gap'); if(!el || !GAPD) return;
@@ -4078,13 +4632,17 @@ _VOCAB_JS = (r"""
      (pages>1?(" · page "+(GAP.page+1)+" of "+pages):"");
    var bar="<div style='display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 2px'>"+
      "<input class='gq' placeholder='find a word…' value='"+S.esc(GAP.q)+"' style='max-width:200px'>"+
-     "<span class='hint'>"+count+"</span><span style='flex:1'></span>"+nav+"</div>";
+     "<span class='hint'>"+count+"</span>"+
+     (GAP.msg?"<span class='hint' style='color:var(--accent)'>"+S.esc(GAP.msg)+"</span>":"")+
+     "<span style='flex:1'></span>"+nav+"</div>";
    if(!r.length){
      el.innerHTML=bar+"<div class='card'>No word in this list matches “"+S.esc(GAP.q)+"”.</div>"; return; }
-   var rows=view.map(function(w){ return gapRow(w, GAPD.freq); }).join('');
+   var pw=pwOn()?pwSet():null;
+   var rows=view.map(function(w){ return gapRow(w, GAPD.freq, pw); }).join('');
    // the buttons repeat below the table: after a hundred rows the ones up top
    // are a long way back, and paging is exactly what you want next
-   el.innerHTML=bar+"<table><tr><th>Word</th><th>Seen in</th><th>Where from</th></tr>"+rows+"</table>"+
+   el.innerHTML=bar+"<table><tr><th>Word</th><th>Seen in</th><th>Read out</th>"+
+     (pw?"<th>Practice</th>":"")+"<th>Where from</th></tr>"+rows+"</table>"+
      (pages>1?("<div style='display:flex;gap:10px;align-items:center;margin:10px 2px'>"+
        "<span class='hint'>"+count+"</span><span style='flex:1'></span>"+nav+"</div>"):"");
  }
@@ -4096,17 +4654,19 @@ _VOCAB_JS = (r"""
    el.addEventListener('input', function(e){
      var t=e.target;
      if(t && t.classList && t.classList.contains('gq')){
-       GAP.q=t.value||''; GAP.page=0; renderGap();
+       GAP.q=t.value||''; GAP.page=0; GAP.msg=''; renderGap();
        // re-rendering replaced the input the user is typing into
        var i=el.querySelector('.gq');
        if(i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
      }
    });
    el.addEventListener('click', function(e){
+     var t=e.target && e.target.closest ? e.target.closest('.gprac') : null;
+     if(t){ VX.gapPractice(t.getAttribute('data-w')); return; }
      var p=e.target && e.target.closest ? e.target.closest('.gpage') : null;
      if(!p || p.disabled) return;
      GAP.page=Math.max(0, GAP.page+parseInt(p.getAttribute('data-d'),10));
-     renderGap();
+     GAP.msg=''; renderGap();
      // the next page should start at its first row, not wherever you were
      el.scrollIntoView(true);
    });
@@ -4202,6 +4762,19 @@ _VOCAB_JS = (r"""
    });
    return idx;
  }
+ // The caption is plain text on disk -- that is what the skill writing these
+ // promises, and the panel is not going to start trusting a stored string with
+ // raw HTML. So it is escaped FIRST and the <w> marks painted afterwards, on
+ // the escaped text: the caption gets the same marked words as the prose and
+ // the drawing labels, and nothing else in it can ever become markup.
+ //
+ // Only a matched pair paints. A stray <w> with no closer stays visible as
+ // literal text, which is the honest outcome -- it says the piece was written
+ // wrong, rather than silently swallowing the rest of the sentence into a <b>.
+ function esyMark(s){
+   return S.esc(s||'').replace(/&lt;w&gt;([\s\S]*?)&lt;\/w&gt;/g,
+                               '<b class="ew">$1</b>');
+ }
  function essayCard(e){
    var words=(e.words||[]).map(function(w){ return "<b>"+S.esc(w)+"</b>"; }).join('');
    var map=(e.map||[]).map(function(m){
@@ -4215,7 +4788,7 @@ _VOCAB_JS = (r"""
        ((e.words&&e.words.length)?" · "+e.words.length+" words":"")+"</div>"+
      (words?"<div class='esy-words'>"+words+"</div>":"")+
      (e.svg?"<div class='esy-scene'>"+e.svg+"</div>":"")+
-     (e.caption?"<p class='esy-cap'>"+S.esc(e.caption)+"</p>":"")+
+     (e.caption?"<p class='esy-cap'>"+esyMark(e.caption)+"</p>":"")+
      "<div class='esy-prose'>"+(e.html||'')+"</div>"+
      (map?"<div class='esy-map'>"+map+"</div>":"")+"</div>";
  }
@@ -4439,8 +5012,8 @@ _VOCAB_JS = (r"""
      "<button class='btn small' onclick='VX.showHidden(this)'>👁 Show</button> "+
      "<button class='btn small' onclick='VX.unhideAll()'>↺ Restore all</button>"+
      "<div id='vx-hidden' style='display:none;margin-top:8px'>"+hid.map(function(w){
-       return "<button class='btn small' title='Put it back' onclick=\"VX.unhide('"+
-         encodeURIComponent(w)+"')\">"+S.esc(w)+" ↺</button> "; }).join('')+"</div></div>";
+       return "<button class='btn small' title='Put it back' data-vx='unhide' data-w=\""+
+         S.esc(w)+"\">"+S.esc(w)+" ↺</button> "; }).join('')+"</div></div>";
  }
  // Same treatment as the gap table, and for the same reason — this list only
  // grows. It is one list paged as a whole rather than one pager per type: the
@@ -4449,28 +5022,83 @@ _VOCAB_JS = (r"""
  // one and still leave the big group unreadable. Headings are emitted inside
  // the page wherever the type changes.
  var ALL={page:0, per:(window.EC_PAGE||30), q:''}, ALLD=null;
+ // ---- Practice single word, reached from this table -----------------------
+ // That table is built from three lists — the current top-20
+ // mispronunciations, pw_custom, and every word with a recorded attempt —
+ // minus pw_hidden. Read the same rule here or the button would offer to add a
+ // word already sitting in it. Read-only; adding is VX.toPractice.
+ //
+ // PRACTICE_WORDS is defined by the practice panel, which is web-only: the
+ // generated dashboard.html has no such panel, so there the button is not drawn
+ // at all rather than writing a key nothing over there reads.
+ function pwOn(){ return !!window.PRACTICE_WORDS; }
+ function pwSet(){
+   var h=(S.get('pw_hidden',[])||[]).map(function(x){ return (''+x).toLowerCase(); });
+   var out={};
+   function add(w){ w=(''+w).trim().toLowerCase(); if(w&&h.indexOf(w)<0) out[w]=1; }
+   (window.PRACTICE_WORDS||[]).forEach(add);
+   (S.get('pw_custom',[])||[]).forEach(add);
+   var sc=S.get('ec_scores',{})||{};
+   Object.keys(sc).forEach(function(k){
+     if(k.indexOf('word:')===0 && (sc[k]||[]).length) add(k.slice(5)); });
+   return out;
+ }
+ // The two writes that put a word into Practice single word: push it onto
+ // pw_custom, and lift it back out of pw_hidden in case you had removed it from
+ // that table before. update() rather than set() so a tab that has been open a
+ // while cannot POST a stale list over words added on another device.
+ //
+ // The word goes over whole. Azure scores the reference text it is given, so
+ // "turn on the light" is a perfectly good drill -- and the collocations are the
+ // half of the All list worth saying out loud.
+ function pwAdd(hw){
+   var lw=hw.toLowerCase();
+   S.update('pw_hidden',[],function(h){
+     return (h||[]).filter(function(x){ return (''+x).toLowerCase()!==lw; }); });
+   S.update('pw_custom',[],function(c){ c=(c||[]).slice();
+     if(!c.some(function(x){ return (''+x).toLowerCase()===lw; })) c.push(hw);
+     return c; });
+ }
  function allRow(x){
    var from = x.src==='photo'
      ? "<img src='"+S.esc(x.img)+"' title='"+S.esc(x.scenario+' · '+(x.d||''))+
        "' style='width:54px;height:38px;object-fit:cover;border-radius:5px;cursor:pointer' "+
        "onclick=\"VX.openPhoto('"+x.pid+"')\">"
      : "<span class='hint'>"+(x.srs?'reviewing':'captured')+"</span>";
-   var act = x.src==='photo'
-     ? "<button class='btn small' title='Add to your review deck' onclick=\"VX.toDeck('"+
-       encodeURIComponent(x.headword)+"')\">➕</button> "+
-       "<button class='btn small' style='background:#3a2029;color:#ff9db0' "+
-       "title='Remove from this list — the photo and the Coverage report keep it' "+
-       "onclick=\"VX.hide('"+encodeURIComponent(x.headword)+"')\">&#10005;</button>"
-     : "<button class='btn small' onclick='VX.del(\""+x.id+"\")'>✕</button>";
    var lc=(x.headword||'').toLowerCase();
+   // Hear it. The global [data-say] listener in SkillStore handles the click,
+   // so there is nothing to wire and it survives every re-render. The headword
+   // is what is spoken, phrase included — the example is a sentence, and this
+   // is the button for the thing the row is about.
+   var act = "<button class='btn small' data-say=\""+S.esc(x.headword)+
+     "\" title='Hear it'>🔊</button> ";
+   if(x.src==='photo')
+     act += "<button class='btn small' title='Add to your review deck' data-vx='toDeck' data-w=\""+
+       S.esc(x.headword)+"\">➕</button> ";
+   if(pwOn()){
+     var inpw=!!pwSet()[lc];
+     act += "<button class='btn small' title='"+(inpw
+         ?'Already in Practice single word — go there'
+         :'Say it and get a score — adds it to Practice single word')+"'"+
+       (inpw?" style='background:var(--accent);color:#08222b;border-color:var(--accent)'":"")+
+       " data-vx='toPractice' data-w=\""+S.esc(x.headword)+"\">🎯</button> ";
+   }
    var marked=markWord().toLowerCase()===lc;
-   act+=" <button class='btn small' title='"+(marked?'Remove this bookmark':
+   act += "<button class='btn small' title='"+(marked?'Remove this bookmark':
        'Bookmark this row — replaces any bookmark you set earlier')+"'"+
      (marked?" style='background:var(--accent);color:#08222b;border-color:var(--accent)'":"")+
-     " onclick=\"VX.mark('"+encodeURIComponent(x.headword)+"')\">🔖</button>";
+     " data-vx='mark' data-w=\""+S.esc(x.headword)+"\">🔖</button> ";
+   // Removal moved to the end, behind the four buttons that add something.
+   // With five in the cell the destructive one wants the far edge rather than
+   // second place with two new neighbours either side of it.
+   act += x.src==='photo'
+     ? "<button class='btn small' style='background:#3a2029;color:#ff9db0' "+
+       "title='Remove from this list — the photo and the Coverage report keep it' "+
+       "data-vx='hide' data-w=\""+S.esc(x.headword)+"\">&#10005;</button>"
+     : "<button class='btn small' onclick='VX.del(\""+x.id+"\")'>✕</button>";
    return "<tr data-hw=\""+S.esc(lc)+"\"><td><b>"+S.esc(x.headword)+"</b></td><td>"+S.esc(x.definition)+
      "</td><td class='hint'>"+S.esc(x.example||'')+"</td><td>"+from+
-     "</td><td style='text-align:right;white-space:nowrap'>"+act+"</td></tr>";
+     "</td><td class='vxact' style='text-align:right;white-space:nowrap'>"+act+"</td></tr>";
  }
  // The rows in the order the page shows them: grouped by type, alphabetical
  // inside each group. Flat, so a page boundary is just an index — and so the
@@ -4636,13 +5264,15 @@ _VOCAB_JS = (r"""
      all();
    },
    hide:function(hw){
-     hw=decodeURIComponent(hw).toLowerCase();
+     if(!hw) return;
+     hw=hw.toLowerCase();
      setHidden(function(cur){ cur=cur||[];
        return cur.indexOf(hw)<0 ? cur.concat([hw]) : cur; });
      all();
    },
    unhide:function(hw){
-     hw=decodeURIComponent(hw).toLowerCase();
+     if(!hw) return;
+     hw=hw.toLowerCase();
      setHidden(function(cur){ return (cur||[]).filter(function(w){ return w!==hw; }); });
      all();
    },
@@ -4650,7 +5280,7 @@ _VOCAB_JS = (r"""
    // Tapping the row that is already bookmarked clears it; tapping any other
    // row moves the bookmark there. There is only ever one.
    mark:function(hw){
-     hw=decodeURIComponent(hw);
+     if(!hw) return;
      S.set('lex_mark', markWord().toLowerCase()===hw.toLowerCase() ? '' : hw);
      all();
      // The bar appearing above shifts everything down, so put the row you just
@@ -4695,7 +5325,7 @@ _VOCAB_JS = (r"""
    // promote a photo word into the spaced-repetition deck; until then it is
    // only a thing you've seen, not a thing you're being asked to recall
    toDeck:function(hw){
-     hw=decodeURIComponent(hw);
+     if(!hw) return;
      var row=merged().filter(function(x){return x.headword===hw && x.src==='photo';})[0];
      if(!row) return;
      var made=null;
@@ -4711,6 +5341,32 @@ _VOCAB_JS = (r"""
      all();
      var m=document.getElementById('vx-allmsg');
      if(m) m.textContent='Added “'+hw+'” to your review deck.';
+   },
+   // Send a word or a phrase over to Practice single word, from the All tab.
+   toPractice:function(hw){
+     if(!hw) return;
+     // Already in the table: the button is the way back to it, not a second add.
+     if(pwSet()[hw.toLowerCase()]){ VX.goPractice(); return; }
+     pwAdd(hw);
+     all();
+     allmsg('Added “'+hw+'” to Practice single word — tap 🎯 again to go there.');
+   },
+   // The same add from the Coverage gap table, which is the list where the
+   // question "can I even say this one?" actually comes up. It re-renders only
+   // #vx-gap: all() would swap the whole Coverage report out for the All tab,
+   // and re-running coverage() would throw away the page and the search you are
+   // thirty rows into. The button turning accent-coloured is the receipt; the
+   // line in the bar says which word, since the row may be a screen away.
+   gapPractice:function(hw){
+     if(!hw) return;
+     if(pwSet()[hw.toLowerCase()]){ VX.goPractice(); return; }
+     pwAdd(hw);
+     GAP.msg='Added “'+hw+'” — tap 🎯 again to go there.';
+     renderGap();
+   },
+   goPractice:function(){
+     var a=document.querySelector("a[data-panel=practice]"); if(a) a.click();
+     window.scrollTo(0,0);
    },
    loadPack:function(){ var seed=window.CHINGLISH_SEED||[]; var a=items(); var have={}; a.forEach(function(x){have[x.headword]=1;});
      var made=[]; seed.forEach(function(s){ if(!have[s.headword]){ var it={id:S.uid(),headword:s.headword,definition:s.definition,example:s.example||'',type:s.type||'collocation',register:'neutral',scenario:'General',added:S.today(),srs:null}; a.push(it); made.push(it); } });
@@ -5915,22 +6571,9 @@ _EXTRA_VOCAB_JS = r"""
    });
    return out;
  }
- // Both lists are keyed by the folded form, not by what is printed in the row:
- // deciding about `slabs` has to be deciding about `slab` too, or the same word
- // comes back the next time the prose happens to use the other one.
- function keptList(){ return S.get('esv_kept',[])||[]; }
- function keptSet(){
-   var k={}; keptList().forEach(function(x){ if(x&&x.k) k[x.k]=x; }); return k;
- }
- // Collected and still waiting. A word that has since been written into the
- // deck is done -- it lives in Surrounding vocabulary now -- so it drops out of
- // the handoff rather than being asked for a second time. Nothing is deleted:
- // the entry stays in the store, it has just stopped being a question.
- function pending(dk){
-   return keptList().filter(function(x){
-     return x && x.k && !dk[x.k] && !dk[(x.w||'').toLowerCase()]; });
- }
- function setKept(fn){ S.update('esv_kept',[],fn,true); }
+ // The set-aside list is keyed by the folded form, not by what is printed in
+ // the row: deciding about `slabs` has to be deciding about `slab` too, or the
+ // same word comes back the next time the prose uses the other one.
  function skipSet(){
    var h={}; (S.get('esv_skipped',[])||[]).forEach(function(w){ if(w) h[w]=1; }); return h;
  }
@@ -5961,19 +6604,19 @@ _EXTRA_VOCAB_JS = r"""
  }
  function row(o, st){
    var r=o.r, act;
-   if(st==='got') act="<button class='btn small' title='Put it back on the list' "+
-     "onclick=\"XV.drop('"+encodeURIComponent(r.k)+"')\">✕</button>";
-   else if(st==='skip') act="<button class='btn small' title='Put it back on the list' "+
-     "onclick=\"XV.unskip('"+encodeURIComponent(r.k)+"')\">↺</button>";
-   else act="<button class='btn small' title='Collect this word' onclick=\"XV.keep('"+
-     encodeURIComponent(r.k)+"')\">⭐</button> "+
-     "<button class='btn small' title='I already know this one' onclick=\"XV.skip('"+
-     encodeURIComponent(r.k)+"')\">✕</button>";
+   // The key is a lemma, and the essay tokeniser keeps a non-possessive
+   // apostrophe on purpose -- o'clock stays o'clock -- so it goes in an escaped
+   // data- attribute rather than an inline onclick, which encodeURIComponent
+   // would have left as "XV.skip('o'clock')": a syntax error the browser drops
+   // in silence, leaving the button dead on exactly those rows.
+   if(st==='skip') act="<button class='btn small' title='Put it back on the list' "+
+     "data-xv='unskip' data-k=\""+S.esc(r.k)+"\">↺</button>";
+   else act="<button class='btn small' title='I already know this one' "+
+     "data-xv='skip' data-k=\""+S.esc(r.k)+"\">✕</button>";
    var note=[];
    if(r.f && r.f.length) note.push('also '+S.esc(r.f.join(', ')));
    if(r.n>1) note.push(r.n+'×');
-   var tag = st==='got'  ? " <span class='chip up'>collected</span>"
-           : st==='skip' ? " <span class='hint'>known</span>" : "";
+   var tag = st==='skip' ? " <span class='hint'>known</span>" : "";
    return "<tr><td><b>"+S.esc(r.w)+"</b>"+tag+
      (note.length?("<div class='hint'>"+note.join(' · ')+"</div>"):"")+"</td>"+
      "<td class='xv-band'><span class='bd b"+RANK[r.b]+"'>●</span> "+S.esc(r.b)+"</td>"+
@@ -5997,7 +6640,7 @@ _EXTRA_VOCAB_JS = r"""
        "reload, and its vocabulary shows up here.</div>";
      return;
    }
-   var dk=deckSet(), hd=heardSet(), kp=keptSet(), sk=skipSet();
+   var dk=deckSet(), hd=heardSet(), sk=skipSet();
    var q=XVP.q.toLowerCase().trim();
    var counts={}, nNew=0, nSkip=0, nAll=0, nHere=0, view=[];
    flat().forEach(function(o){
@@ -6005,9 +6648,9 @@ _EXTRA_VOCAB_JS = r"""
      // Dropped silently rather than shown as one more thing to decide about:
      // it was never a candidate, it just took until here to know that.
      if(taken(r, dk, hd)) return;
-     var st = kp[r.k] ? 'got' : (sk[r.k] ? 'skip' : 'new');
+     var st = sk[r.k] ? 'skip' : 'new';
      nAll++; counts[r.b]=(counts[r.b]||0)+1;
-     if(st==='skip') nSkip++; else if(st!=='got') nNew++;
+     if(st==='skip') nSkip++; else nNew++;
      if(!BAND[r.b]) return;
      // counted before the find box, so "filtered from N" is the list you would
      // be looking at with the box empty, not the whole shelf
@@ -6023,25 +6666,14 @@ _EXTRA_VOCAB_JS = r"""
    var count="showing "+(view.length?start+1:0)+"–"+Math.min(start+XVP.per,view.length)+" of "+view.length+
      (q?(" (filtered from "+nHere+")"):"")+
      (pages>1?(" · page "+(XVP.page+1)+" of "+pages):"");
-   var fresh=page.filter(function(x){ return x.st==='new'; }).length;
    var bar="<div class='esy-bar'><input class='xq' placeholder='find a word…' value=\""+
      S.esc(XVP.q)+"\" style='max-width:190px'>"+
      "<span class='hint'>"+count+"</span><span style='flex:1'></span>"+nav+"</div>";
    var tally="<p class='hint' style='margin:0 2px 8px'>"+nAll+" word"+(nAll===1?"":"s")+
      " the prose introduces · "+nNew+" still to decide about"+
      (nSkip?(" · "+nSkip+" you know"):"")+"</p>";
-   var head=tally+bandBar(counts)+bar+
-     (fresh>1 ? "<div style='margin:0 2px 8px'><button class='btn small' "+
-       "onclick='XV.keepPage()'>⭐ Collect these "+fresh+"</button></div>" : "");
+   var head=tally+bandBar(counts)+bar;
    var lead="<p class='hint' id='xv-msg'></p>";
-   var wait=pending(dk).length;
-   if(wait){
-     lead="<div class='bsfilter'><span class='hint'><b>"+wait+"</b> collected word"+
-       (wait===1?"":"s")+" waiting for a meaning. Ask for "+(wait===1?"it":"them")+
-       " in chat and "+(wait===1?"it comes back as a review card":"they come back as review cards")+
-       " with a definition and an example — the same way a piece does.</span> "+
-       "<button class='btn small' onclick='XV.copy(this)'>📋 Copy the list</button></div>"+lead;
-   }
    if(!view.length){
      var none = q ? "No word from any piece matches “"+S.esc(XVP.q)+"”."
        : nAll ? "Every word here is in a band you have turned off above."
@@ -6072,6 +6704,12 @@ _EXTRA_VOCAB_JS = r"""
      }
    });
    el.addEventListener('click', function(ev){
+     var k=ev.target && ev.target.closest ? ev.target.closest('[data-xv]') : null;
+     if(k){
+       var a=k.getAttribute('data-xv');
+       if(a==='skip'||a==='unskip') XV[a](k.getAttribute('data-k'));
+       return;
+     }
      var p=ev.target && ev.target.closest ? ev.target.closest('.xpage') : null;
      if(!p || p.disabled) return;
      XVP.page=Math.max(0, XVP.page+parseInt(p.getAttribute('data-d'),10));
@@ -6079,106 +6717,19 @@ _EXTRA_VOCAB_JS = r"""
      el.scrollIntoView(true);   // the next page should start at its first row
    });
  }
- function at(k){
-   var a=flat();
-   for(var i=0;i<a.length;i++) if(a[i].r.k===k) return a[i];
-   return null;
- }
- // Un-skip BEFORE the keep write, never after: both keys are written with the
- // replacing form, which re-reads the whole store to build its payload, so
- // running them the other way round would restore what was just removed.
- function unskipKeys(keys){
-   var sk=skipSet(), hit=keys.filter(function(k){ return sk[k]; });
-   if(!hit.length) return;
-   var kill={}; hit.forEach(function(k){ kill[k]=1; });
-   setSkipped(function(cur){ return (cur||[]).filter(function(w){ return !kill[w]; }); });
- }
- function addKept(rows){
-   if(!rows.length) return 0;
-   unskipKeys(rows.map(function(o){ return o.r.k; }));
-   var n=0;
-   setKept(function(cur){
-     cur=cur||[];
-     var have={}; cur.forEach(function(x){ if(x&&x.k) have[x.k]=1; });
-     rows.forEach(function(o){
-       if(have[o.r.k]) return; have[o.r.k]=1; n++;
-       cur=cur.concat([{k:o.r.k, w:o.r.w, b:o.r.b, s:o.r.s, e:o.e.id,
-                        t:(o.e.title||''), d:S.today()}]);
-     });
-     return cur;
-   });
-   return n;
- }
- // What the current page is showing, recomputed rather than remembered: the
- // page changes under you every time a row leaves the list.
- function pageRows(){
-   var dk=deckSet(), hd=heardSet(), kp=keptSet(), sk=skipSet();
-   var q=XVP.q.toLowerCase().trim(), out=[];
-   flat().forEach(function(o){
-     var r=o.r;
-     if(taken(r, dk, hd) || kp[r.k] || sk[r.k] || !BAND[r.b]) return;
-     if(q && r.w.indexOf(q)<0 && r.k.indexOf(q)<0) return;
-     out.push(o);
-   });
-   return out.slice(XVP.page*XVP.per, XVP.page*XVP.per+XVP.per);
- }
  window.XV={
    band:function(b){ BAND[b]=!BAND[b]; XVP.page=0; render(); },
-   keep:function(k){
-     k=decodeURIComponent(k);
-     var o=at(k); if(!o) return;
-     var n=addKept([o]); render();
-     msg(n ? 'Collected “'+o.r.w+'”.' : '“'+o.r.w+'” was already collected.');
-   },
-   keepPage:function(){
-     var rows=pageRows();
-     var n=addKept(rows); render();
-     msg('Collected '+n+' word'+(n===1?"":"s")+'.');
-   },
-   drop:function(k){
-     k=decodeURIComponent(k);
-     setKept(function(cur){ return (cur||[]).filter(function(x){ return !x||x.k!==k; }); });
-     render(); msg('');
-   },
    skip:function(k){
-     k=decodeURIComponent(k);
+     if(!k) return;
      setSkipped(function(cur){ cur=cur||[];
        return cur.indexOf(k)<0 ? cur.concat([k]) : cur; });
      render();
      msg('Set aside as known. Everything still lists it, with a way back.');
    },
    unskip:function(k){
-     k=decodeURIComponent(k);
+     if(!k) return;
      setSkipped(function(cur){ return (cur||[]).filter(function(w){ return w!==k; }); });
      render(); msg('');
-   },
-   // The collected list is what you hand to chat, so it has to leave the page
-   // as text. Grouped by piece here, because the piece is the context a
-   // definition gets written against -- the table is for deciding, this is for
-   // handing over.
-   copy:function(btn){
-     var by={}, out=[];
-     pending(deckSet()).forEach(function(x){ (by[x.t||'Untitled']=by[x.t||'Untitled']||[]).push(x); });
-     Object.keys(by).forEach(function(t){
-       out.push(t); by[t].forEach(function(x){ out.push('  - '+x.w+(x.s?('  — “'+x.s+'”'):'')); });
-       out.push('');
-     });
-     var txt=out.join('\n');
-     var done=function(){ if(btn) btn.textContent='\u2713 Copied'; };
-     // Clipboard access can be refused -- an insecure origin, a permission the
-     // browser has not been asked for. Falling back to a paragraph would put
-     // the list somewhere it cannot be selected as text, so hand over a box
-     // with everything in it, already selected.
-     var fail=function(){
-       var host=document.getElementById('xv-msg'); if(!host) return;
-       host.innerHTML="Copying was blocked — take it from here:"+
-         "<textarea class='xv-copy' readonly rows='8'></textarea>";
-       var ta=host.querySelector('textarea');
-       ta.value=txt; ta.focus(); ta.select();
-     };
-     if(navigator.clipboard && navigator.clipboard.writeText){
-       navigator.clipboard.writeText(txt).then(done, fail);
-     } else fail();
    },
    open:function(id){ if(window.VX && window.VX.esyGo) window.VX.esyGo(id); }
  };
@@ -6659,7 +7210,7 @@ def grammar_error_stats(items):
     spoken = 0
     for d in items or []:
         spoken += len(((d.get("azure") or {}).get("words")) or [])
-        for g in d.get("grammar", []) or []:
+        for g in usable_grammar(d.get("grammar")):
             key = (g.get("said", ""), g.get("correction", ""))
             if not g.get("said") or key in seen:
                 continue
@@ -6733,7 +7284,7 @@ def grammar_trend(items, bucket_words=TREND_BUCKET_WORDS,
         # in one analysis is one mistake, but making it again next week is
         # exactly the thing this chart exists to show.
         seen = set()
-        for g in d.get("grammar", []) or []:
+        for g in usable_grammar(d.get("grammar")):
             key = (g.get("said", ""), g.get("correction", ""))
             if not g.get("said") or key in seen:
                 continue
@@ -6783,7 +7334,7 @@ def _grammar_panel(items):
     from collections import OrderedDict
     seen = OrderedDict()
     for d in items or []:
-        for g in d.get("grammar", []):
+        for g in usable_grammar(d.get("grammar")):
             key = (g.get("said", ""), g.get("correction", ""))
             if key not in seen and g.get("said"):
                 seen[key] = {"said": g.get("said", ""), "correction": g.get("correction", ""),
@@ -7956,11 +8507,16 @@ _READING_JS = r"""
  // passage you're simply done with (or never wanted) had no way to leave the
  // list. Persisted, unlike SHOWN — the reveal is a peek, not a setting.
  function hiddenMap(){ var h=S.get('reading_hidden',{}); return (h&&typeof h==='object')?h:{}; }
- var SHOWN=false;
+ // The peek at hand-hidden passages -- one flag per source tab, not one for
+ // the panel. With a single flag, revealing the photos you had put away also
+ // unhid whatever was put away under Recordings, and tabbing back there
+ // offered to "put them back" from a reveal you never asked for.
+ var SHOWN={all:false,rec:false,photo:false};
  function render(){
    var el=body(); if(!el)return;
    var full=all();
    var hide=hideHigh(), man=hiddenMap(), src=srcFilter();
+   var shown=!!SHOWN[src];
    var manCount=0, autoCount=0, srcCount=0;
    // Two different numbers per source, and they are not interchangeable. The
    // TOTAL decides whether the source row is worth drawing at all -- a library
@@ -7972,32 +8528,37 @@ _READING_JS = r"""
    // button promising 330 and delivering 298.
    // Computed in one pass and handed to the list filter below: bestScore is a
    // store lookup per passage, and there are hundreds of them.
-   var totRec=0, totPhoto=0, nRec=0, nPhoto=0;
+   var totRec=0, totPhoto=0, nRec=0, nPhoto=0, nAll=0;
    var keep=full.map(function(s){
      var photo=(s.src||'rec')==='photo';
      if(photo) totPhoto++; else totRec++;
-     var k;
-     if(man[s.id]) k=SHOWN;
-     else if(!hide) k=true;
-     else { var b=bestScore('reading:'+s.id); k=!(b!=null && b>=90); }
-     if(k){ if(photo) nPhoto++; else nRec++; }
+     // The 90+ verdict on its own. Hand-hidden is layered on per tab below,
+     // and again in the list filter -- the only consumer of what we return.
+     var k=true;
+     if(hide){ var b=bestScore('reading:'+s.id); k=!(b!=null && b>=90); }
+     // Now that each tab peeks on its own, each button counts under its OWN
+     // reveal state -- that is the list you land in when you tap it.
+     var hid=!!man[s.id];
+     if(hid?SHOWN.all:k) nAll++;
+     if(photo){ if(hid?SHOWN.photo:k) nPhoto++; }
+     else     { if(hid?SHOWN.rec:k)   nRec++; }
      return k;
    });
    var list=full.map(function(s,i){return {s:s,i:i};}).filter(function(o){
      // Source first: a passage filtered out by source is not "hidden", and
      // counting it as such would make the hidden note lie.
      if(src!=='all' && (o.s.src||'rec')!==src){ srcCount++; return false; }
-     if(man[o.s.id]){ manCount++; return SHOWN; }
+     if(man[o.s.id]){ manCount++; return shown; }
      if(!keep[o.i]){ autoCount++; return false; }
      return true; });
    var notes=[];
-   if(manCount) notes.push(manCount+(SHOWN?' shown from hidden':' hidden by you'));
+   if(manCount) notes.push(manCount+(shown?' shown from hidden':' hidden by you'));
    if(autoCount) notes.push(autoCount+' hidden (score ≥ 90)');
    var toggleBtn="<button class='btn small' onclick='READ.toggleHideHigh()' style='"+
      (hide?'background:var(--accent);color:#08222b;border-color:var(--accent)':'')+"'>"+
      (hide?'☑':'☐')+" Hide passages scoring 90+</button>";
    var revealBtn=manCount?"<button class='btn small' onclick='READ.toggleShown()'>"+
-     (SHOWN?'🙈 Put them back':'👁 Show hidden')+"</button>":"";
+     (shown?'🙈 Put them back':'👁 Show hidden')+"</button>":"";
    function srcBtn(v,label,n){ var on=(src===v);
      return "<button class='btn small' onclick=\"READ.setSrc('"+v+"')\" style='"+
        (on?'background:var(--accent);color:#08222b;border-color:var(--accent)':'')+
@@ -8007,7 +8568,7 @@ _READING_JS = r"""
        "'>"+label+" <span class='hint'"+(on?" style='color:inherit;opacity:.7'":"")+">"+n+"</span></button>"; }
    var srcRow=(totRec&&totPhoto)?("<div style='display:flex;gap:6px;justify-content:flex-end;align-items:center;margin:0 0 8px;flex-wrap:wrap'>"+
      "<span class='hint' style='margin-right:auto'>Where the passage came from</span>"+
-     srcBtn('all','All',nRec+nPhoto)+srcBtn('rec','\ud83c\udf99 Recordings',nRec)+
+     srcBtn('all','All',nAll)+srcBtn('rec','\ud83c\udf99 Recordings',nRec)+
      srcBtn('photo','\ud83d\uddbc Photos',nPhoto)+"</div>"):"";
    var controls=srcRow+((full.length>1||manCount) ? "<div style='display:flex;gap:8px;justify-content:flex-end;align-items:center;margin:0 0 10px;flex-wrap:wrap'>"+
      (notes.length?"<span class='hint' style='margin-right:auto'>"+notes.join(' · ')+"</span>":"")+
@@ -8118,7 +8679,9 @@ _READING_JS = r"""
      S.update('reading_hidden',{},function(h){ h=(h&&typeof h==='object')?h:{};
        if(on) h[s.id]=true; else delete h[s.id]; return h; }, true);
      render(); },
-   toggleShown:function(){ SHOWN=!SHOWN; render(); }
+   // Per tab, so "show me the photos I put away" does not also empty the
+   // hidden shelf under Recordings.
+   toggleShown:function(){ var v=srcFilter(); SHOWN[v]=!SHOWN[v]; render(); }
  };
  if(document.getElementById('reading-body')) render();
 })();
@@ -8834,7 +9397,8 @@ _HOWTO_JS = r"""
            if(j.error){ out.textContent='Scoring unavailable: '+j.error; return; }
            var sc=(j.score!=null?Math.max(0,Math.min(100,Math.round(j.score))):null);
            if(sc==null){ out.textContent='No score returned.'; return; }
-           S.logScore('word:'+word.toLowerCase(), sc);
+           S.logScore('word:'+word.toLowerCase(), sc,
+             (j.phones||[]).map(function(o){ return [o.p,o.s]; }));
            var col=sc>=85?'var(--good)':sc>=70?'var(--warn)':'var(--bad)';
            var extra=(j.accuracy!=null)?' · accuracy '+Math.round(j.accuracy):'';
            out.innerHTML='<b style="color:'+col+'">'+sc+'/100</b>'+extra+' <span class="hint">· saved to Practice</span>';
@@ -8858,6 +9422,349 @@ def _howto_panel():
             "<div id='hw-body'></div></section>"
             "<script>window.HOWTO_CARDS=%s;%s</script>" % (payload, _HOWTO_JS))
 
+
+_ALPHABET_CSS = r"""<style>
+.ab-wrap{--ab-ink:var(--ink);--ab-mut:var(--mut);--ab-sea:var(--seafoam);--ab-acc:var(--accent);--ab-bg:var(--panel);--ab-card:var(--card);--ab-line:var(--line);
+  --ab-e1:#a8dadc;--ab-e2:#e0b25c;--ab-e3:#b39ddb;--ab-e4:#e08d7a;
+  color:var(--ab-ink);max-width:1080px;padding:4px 0 40px}
+.ab-wrap *{box-sizing:border-box}
+.ab-lede{color:var(--ab-mut);font-size:15px;line-height:1.65;max-width:64ch;margin:0 0 6px}
+.ab-lede b{color:var(--ab-ink);font-weight:600}
+.ab-sec{margin-top:34px}
+.ab-h2{font-family:Georgia,serif;font-size:20px;font-weight:400;margin:0 0 4px}
+.ab-sub{color:var(--ab-mut);font-size:13.5px;line-height:1.6;margin:0 0 16px;max-width:70ch}
+
+/* ---- the arithmetic strip ---- */
+.ab-count{display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:1px;background:var(--ab-line);border:1px solid var(--ab-line);border-radius:12px;overflow:hidden}
+.ab-step{background:var(--ab-card);padding:16px 16px 18px;min-width:0}
+.ab-num{font-family:Georgia,serif;font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
+.ab-num i{font-style:normal;font-size:14px;color:var(--ab-mut);margin-left:6px}
+.ab-when{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ab-acc);margin:9px 0 5px}
+.ab-what{font-size:12.5px;line-height:1.55;color:var(--ab-mut)}
+.ab-what b{color:var(--ab-ink);font-weight:600}
+.ab-step.ab-now .ab-num{color:var(--ab-sea)}
+
+/* ---- filters ---- */
+.ab-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.ab-chip{appearance:none;background:transparent;border:1px solid var(--ab-line);color:var(--ab-mut);
+  border-radius:999px;padding:6px 13px;font-size:12px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:7px}
+.ab-chip:hover{border-color:var(--ab-acc);color:var(--ab-ink)}
+.ab-chip[aria-pressed="true"]{border-color:var(--ab-acc);color:var(--ab-ink);background:rgba(70,179,201,.12)}
+.ab-chip:focus-visible{outline:2px solid var(--ab-acc);outline-offset:2px}
+.ab-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.ab-chip small{color:var(--ab-mut);font-variant-numeric:tabular-nums}
+
+/* ---- grid ---- */
+.ab-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:8px}
+.ab-tile{position:relative;background:var(--ab-card);border:1px solid var(--ab-line);border-radius:10px;
+  padding:12px 8px 10px;cursor:pointer;text-align:center;font-family:inherit;color:inherit;
+  transition:border-color .14s,transform .14s,opacity .18s;overflow:hidden}
+.ab-tile:hover{border-color:var(--ab-acc);transform:translateY(-2px)}
+.ab-tile:focus-visible{outline:2px solid var(--ab-acc);outline-offset:2px}
+.ab-tile[aria-current="true"]{border-color:var(--ab-acc);background:#1c2f3c}
+.ab-tile.ab-dim{opacity:.22;pointer-events:none}
+.ab-tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--ab-era)}
+.ab-big{font-family:Georgia,serif;font-size:30px;line-height:1;margin-bottom:6px}
+.ab-gl{width:34px;height:34px;display:block;margin:0 auto;color:var(--ab-era)}
+.ab-gl path{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ab-mean{font-size:11px;color:var(--ab-mut);margin-top:7px;letter-spacing:.03em}
+
+/* ---- detail ---- */
+.ab-detail{margin-top:14px;border:1px solid var(--ab-line);border-left:3px solid var(--ab-era,var(--ab-acc));
+  border-radius:12px;background:var(--ab-card);padding:20px 22px 22px}
+.ab-detail[hidden]{display:none}
+.ab-dhead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.ab-dtitle{font-family:Georgia,serif;font-size:24px;margin:0;font-weight:400}
+.ab-dtitle span{color:var(--ab-era);font-size:34px;margin-right:10px;vertical-align:-2px}
+.ab-tag{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ab-era)}
+.ab-nav{display:flex;gap:6px}
+.ab-nb{appearance:none;background:transparent;border:1px solid var(--ab-line);color:var(--ab-mut);border-radius:8px;
+  width:30px;height:30px;cursor:pointer;font-family:inherit;font-size:14px;line-height:1}
+.ab-nb:hover{border-color:var(--ab-acc);color:var(--ab-ink)}
+.ab-chain{display:flex;gap:0;margin:20px 0 6px;overflow-x:auto;border:1px solid var(--ab-line);border-radius:10px;background:var(--ab-bg)}
+.ab-link{flex:1 0 132px;padding:16px 12px 14px;text-align:center;border-right:1px solid var(--ab-line);position:relative}
+.ab-link:last-child{border-right:0}
+.ab-link .ab-gl{width:54px;height:54px;color:var(--ab-era)}
+.ab-lglyph{font-family:Georgia,serif;font-size:44px;line-height:52px;height:52px}
+.ab-lwhen{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ab-acc);margin-top:11px}
+.ab-lname{font-size:12px;color:var(--ab-mut);margin-top:4px}
+.ab-none{color:var(--ab-line);font-size:30px;line-height:52px;height:52px}
+.ab-body{font-size:14px;line-height:1.7;color:var(--ab-ink);margin:16px 0 0;max-width:70ch}
+.ab-body em{color:var(--ab-sea);font-style:italic}
+.ab-facts{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:16px;padding-top:14px;border-top:1px solid var(--ab-line)}
+.ab-fact{font-size:12.5px}
+.ab-fact b{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ab-mut);font-weight:400;margin-bottom:3px}
+
+/* ---- lost letters ---- */
+.ab-lost{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.ab-lcard{border:1px solid var(--ab-line);border-radius:10px;background:var(--ab-card);padding:14px 15px}
+.ab-lch{font-family:Georgia,serif;font-size:26px;color:var(--ab-e4);line-height:1}
+.ab-lnm{font-size:12.5px;margin:7px 0 5px}
+.ab-ltx{font-size:12px;line-height:1.6;color:var(--ab-mut)}
+.ab-note{margin-top:26px;font-size:12.5px;line-height:1.7;color:var(--ab-mut);border-top:1px solid var(--ab-line);padding-top:14px}
+.ab-note b{color:var(--ab-ink);font-weight:600}
+@media (max-width:600px){.ab-detail{padding:16px}}
+</style>"""
+
+_ALPHABET_BODY = r"""<div class="ab-wrap" id="abWrap">
+
+  <p class="ab-lede">Nobody designed this alphabet. It was invented once, around 1800 BC, by Semitic-speaking workers in Egypt who took a hieroglyph and used it for the <b>first sound of the thing it pictured</b> — an ox head for the sound that starts <i>ox</i>. Every letter below is still that picture, worn down by 3,800 years of hands. The number 26 is not a design decision either. It is a running total.</p>
+
+  <div class="ab-sec">
+    <h2 class="ab-h2">Why twenty-six</h2>
+    <p class="ab-sub">Read left to right. Each number is what somebody was left with after solving a problem that had nothing to do with the ones before it.</p>
+    <div class="ab-count" id="abCount"></div>
+  </div>
+
+  <div class="ab-sec">
+    <h2 class="ab-h2">The twenty-six</h2>
+    <p class="ab-sub">Each tile shows the letter, the picture it started as, and what that picture was of. Click one. The coloured edge says how it got in.</p>
+    <div class="ab-chips" id="abChips"></div>
+    <div class="ab-grid" id="abGrid"></div>
+    <div class="ab-detail" id="abDetail" hidden></div>
+  </div>
+
+  <div class="ab-sec">
+    <h2 class="ab-h2">And the ones we lost</h2>
+    <p class="ab-sub">English ran a larger alphabet than 26 for most of its history. Four native letters were killed off largely by printers who imported their type from the continent and had no such sorts in the case — and one extra letter was recited by schoolchildren until the nineteenth century.</p>
+    <div class="ab-lost" id="abLost"></div>
+  </div>
+
+  <p class="ab-note"><b>So why not more, or fewer?</b> Because the alphabet was never fitted to English. English has about 44 distinct sounds and 26 letters to spell them with, which is exactly why we need <i>th</i>, <i>sh</i>, <i>ch</i>, <i>ng</i>, and a silent <i>e</i> hanging off the end of words to change a vowel four letters back. The Phoenicians got 22 signs for 22 consonants because the alphabet was built for their language. We inherited someone else's tool and have been making it fit ever since.<br><br>The book is <b>David Sacks, <i>Letter Perfect: The Marvelous History of Our Alphabet From A to Z</i></b> (published in the UK as <i>Language Visible</i>) — one chapter per letter, in order.</p>
+
+</div>"""
+
+_ALPHABET_JS = r"""var AB_ERAS = [
+  null,
+  {k:1, c:"var(--ab-e1)", label:"Phoenician stock",   n:20, note:"came the whole way: Sinai to Phoenicia to Greece to Rome"},
+  {k:2, c:"var(--ab-e2)", label:"Invented in Rome",   n:1,  note:"made from scratch, on Italian soil"},
+  {k:3, c:"var(--ab-e3)", label:"Borrowed for Greek", n:2,  note:"bolted onto the end so Latin could spell Greek words"},
+  {k:4, c:"var(--ab-e4)", label:"Split off later",    n:3,  note:"one medieval letter pulling apart into two"}
+];
+
+var AB_HOOK = ["M14,33 L14,15 Q14,7 22,7 Q29,7 29,13"];
+var AB_WAWSIGN = ["M14,33 L14,15","M14,15 L6,7","M14,15 L23,7"];
+var AB_GIML = ["M10,33 L22,10","M22,10 L32,17"];
+var AB_YOD = ["M9,30 L18,20 L26,22","M26,22 L31,17","M26,22 L32,22","M26,22 L30,28"];
+
+var AB = [
+{c:"A",era:1,nm:"ʾālep",mean:"ox",then:"glottal stop",now:"the vowel /a/",joined:"via Greek, c. 800 BC",
+ gk:"Α",gkn:"alpha",pic:["M12,17 L28,17 L20,31 Z","M12,17 L5,7","M28,17 L35,7"],sign:["M34,7 L9,20 L34,33","M21,13.5 L21,26.5"],
+ story:"Turn it upside down and the ox comes back — the two legs are horns, the crossbar is the head. ʾālep began the Semitic word for ox and stood for the catch in the throat that opened it, a sound Greek had no use for. So the Greeks handed the sign to a vowel instead. Every alphabet that writes its vowels down descends from that one act of repurposing."},
+{c:"B",era:1,nm:"bēt",mean:"house",then:"/b/",now:"/b/",joined:"via Greek, c. 800 BC",
+ gk:"Β",gkn:"beta",pic:["M9,31 L9,14 L20,6 L31,14 L31,31 Z","M17,31 L17,22 L23,22 L23,31"],sign:["M14,34 L14,8 L26,8 L28,15 L14,21"],
+ story:"A house drawn as a floor plan — four walls and a doorway. Bēt is the same word as the Beth in Bethlehem, house of bread. Put it after ʾālep and you get alpha-beta: our word alphabet is, literally, ox-house."},
+{c:"C",era:1,nm:"gīml",mean:"throwing stick",then:"/g/",now:"/k/ and /s/",joined:"via Etruscan, c. 700 BC",
+ gk:"Γ",gkn:"gamma",pic:AB_GIML,sign:["M9,9 L27,13 L21,32"],
+ story:"Gīml was a throwing stick or a staff; the popular camel gloss is a later guess. Greek made it the sharp-cornered gamma, the western Greeks rounded it off, and the Etruscans — whose language did not tell /g/ from /k/ — used the rounded form for /k/. Rome inherited a C that had swallowed two sounds, which is the problem G was invented to fix."},
+{c:"D",era:1,nm:"dālet",mean:"door",then:"/d/",now:"/d/",joined:"via Greek, c. 800 BC",
+ gk:"Δ",gkn:"delta",pic:["M10,7 L30,7 L30,33 L10,33 Z","M15,7 L15,33"],sign:["M20,7 L32,33 L8,33 Z"],
+ story:"A door leaf on its hinge. Greek squared it into a triangle and called it delta — which is also why the fan of mud at a river mouth is a delta. Latin rounded the left side back out and got D."},
+{c:"E",era:1,nm:"hē",mean:"man calling out",then:"/h/",now:"the vowel /e/",joined:"via Greek, c. 800 BC",
+ gk:"Ε",gkn:"epsilon",pic:["M20,10 L20,33","M20,15 L11,7","M20,15 L29,7","M20,24 L13,33","M20,24 L27,33","M20,6.5 a3.4,3.4 0 1,0 0.1,0"],sign:["M12,7 L12,33","M12,10 L28,8","M12,20 L28,18","M12,30 L28,28"],
+ story:"A figure with both arms raised — hailing, calling attention, behold. It carried /h/. The Greeks, who wrote their aspiration another way, spent it on a vowel: epsilon, one of the five they made by recycling consonants they could not pronounce."},
+{c:"F",era:1,nm:"wāw",mean:"hook, tent peg",then:"/w/",now:"/f/",joined:"via Etruscan, c. 700 BC",
+ gk:"Ϝ",gkn:"digamma",pic:AB_HOOK,sign:AB_WAWSIGN,
+ story:"A hook, or the peg you hang a tent from. Wāw is the most fertile sign in the whole alphabet: it split into Greek digamma — which died in Greek and lived on in Latin as F — and into upsilon, and from those two branches come F, U, V, W and Y. Five of our twenty-six letters are the same hook."},
+{c:"G",era:2,nm:"—",mean:"a C with a bar",then:"invented for /g/",now:"/g/ and /dʒ/",joined:"built in Rome, c. 230 BC",
+ gk:null,gkn:null,pic:AB_GIML,sign:["M30,12 A13,13 0 1,0 30,28","M30,20 L30,27"],
+ story:"The only letter with an inventor and an approximate birthday. C had come to spell both /k/ and /g/, so around 230 BC a Roman schoolmaster — Spurius Carvilius Ruga, remembered as the first in Rome to charge fees — added a bar to C and dropped the new letter into the seventh slot. That slot was empty because Rome had just thrown Z out of it. The order of the alphabet still records the swap."},
+{c:"H",era:1,nm:"ḥēt",mean:"fence, courtyard",then:"a harsh throat-h",now:"/h/, and silent in ch, sh, th",joined:"via Greek, c. 800 BC",
+ gk:"Η",gkn:"eta",pic:["M11,7 L11,33","M29,7 L29,33","M11,13 L29,13","M11,20 L29,20","M11,27 L29,27"],sign:["M12,8 L12,32","M28,8 L28,32","M12,14 L28,14","M12,26 L28,26"],
+ story:"A fence, or the wall around a courtyard — and the ladder shape is exactly that. Greek eta drifted off into a long vowel, but Latin kept the older value, a breath. French, Spanish and Italian have since let that breath go silent; English kept it, and then spent it on ch, sh and th instead."},
+{c:"I",era:1,nm:"yōd",mean:"hand and forearm",then:"/y/",now:"the vowel /i/",joined:"via Greek, c. 800 BC",
+ gk:"Ι",gkn:"iota",pic:AB_YOD,sign:["M12,8 L24,12 L14,20 L26,26 L16,33"],
+ story:"A hand on the end of an arm; yōd is still the Hebrew word for hand. Greek turned it into the vowel iota and shrank it to a single stroke — the smallest letter on the page, which is why not one iota means not the least bit."},
+{c:"J",era:4,nm:"from I",mean:"a swash on I",then:"—",now:"/dʒ/",joined:"split from I, 1524–1700s",
+ gk:"Ι",gkn:"iota",pic:AB_YOD,sign:["M23,7 L23,26 Q23,33 14,32"],
+ story:"The newest letter we have. It started as a decorative tail on the final I of a Roman numeral — viij for eight — and then in 1524 Gian Giorgio Trissino argued that the consonant deserved a letter of its own. English printers took nearly two centuries to agree: dictionaries into the 1700s still filed Jacob under I."},
+{c:"K",era:1,nm:"kap",mean:"palm of the hand",then:"/k/",now:"/k/",joined:"via Greek, c. 800 BC",
+ gk:"Κ",gkn:"kappa",pic:["M14,33 L16,18","M16,18 L9,10","M16,18 L14,7","M16,18 L21,7","M16,18 L27,11"],sign:["M14,7 L14,33","M14,20 L27,8","M14,20 L27,32"],
+ story:"An open hand seen palm-on, fingers spread. Latin nearly lost it: C already spelled /k/, so K survived in a handful of frozen words like Kalendae and little else. It came back in force only with Greek and Germanic borrowings — king, kitchen, kilo."},
+{c:"L",era:1,nm:"lāmed",mean:"ox-goad",then:"/l/",now:"/l/",joined:"via Greek, c. 800 BC",
+ gk:"Λ",gkn:"lambda",pic:["M24,7 L18,28 Q17,33 11,32"],sign:["M22,7 L16,26 Q15,32 9,31"],
+ story:"The long crook a driver used on cattle — the same animal as A, seen from the other end of the stick. Greek lambda straightened the hook into two clean strokes and lost the tool."},
+{c:"M",era:1,nm:"mēm",mean:"water",then:"/m/",now:"/m/",joined:"via Greek, c. 800 BC",
+ gk:"Μ",gkn:"mu",pic:["M5,15 q4.5,-6 9,0 q4.5,6 9,0 q4.5,-6 9,0","M5,27 q4.5,-6 9,0 q4.5,6 9,0 q4.5,-6 9,0"],sign:["M8,31 L13,10 L19,26 L25,10 L31,26 L35,13"],
+ story:"Water, drawn as waves, and it is still visibly water 3,800 years later. Mēm is the same root as the Hebrew mayim. Of all twenty-six, this is the one whose picture survived most intact."},
+{c:"N",era:1,nm:"nūn",mean:"snake, or fish",then:"/n/",now:"/n/",joined:"via Greek, c. 800 BC",
+ gk:"Ν",gkn:"nu",pic:["M7,29 q7,-9 13,-4 q6,4 12,-7","M32,17 a1.7,1.7 0 1,0 0.1,0"],sign:["M12,32 L17,11 L23,21 L29,9"],
+ story:"A snake — or a fish, depending on which reading of nūn you take — and the sign is the wriggle. Greek nu cut the wave down to one zigzag. M and N sitting side by side is water next to the thing that swims in it."},
+{c:"O",era:1,nm:"ʿayin",mean:"eye",then:"a deep throat consonant",now:"the vowel /o/",joined:"via Greek, c. 800 BC",
+ gk:"Ο",gkn:"omicron",pic:["M5,20 q15,-11 30,0 q-15,11 -30,0","M20,20 a3.4,3.4 0 1,0 0.1,0"],sign:["M20,8 a12,12 0 1,0 0.1,0"],
+ story:"An eye, complete with its pupil. The sound was pharyngeal, made far down the throat, and Greek speakers could not produce it — so they rubbed out the pupil, kept the circle, and made it a vowel. O is an eye that has been staring at us ever since."},
+{c:"P",era:1,nm:"pē",mean:"mouth",then:"/p/",now:"/p/",joined:"via Greek, c. 800 BC",
+ gk:"Π",gkn:"pi",pic:["M7,20 q13,-10 26,0 q-13,10 -26,0","M9,20 L31,20"],sign:["M13,33 L13,14 Q13,7 22,7 Q30,7 30,13"],
+ story:"An open mouth, lips seen from the side. Greek pi kept the sound and threw the picture away; Latin, coming through Etruscan, kept the closed loop and gave us P. Mouth and eye — P and O — are two of the four body parts still in the alphabet, with hand and head."},
+{c:"Q",era:1,nm:"qōp",mean:"monkey, or the back of a head",then:"/k/ made far back",now:"/kw/, always before U",joined:"via Etruscan, c. 700 BC",
+ gk:"Ϙ",gkn:"koppa",pic:["M20,8 a9.5,9.5 0 1,0 0.1,0","M20,27 L20,36"],sign:["M20,7 a10,10 0 1,0 0.1,0","M20,27 L20,36"],
+ story:"The puzzle of the set: a monkey with its tail hanging down, or the back of a head with hair, or the eye of a needle — nobody is certain. Its sound was a /k/ made deep in the throat, a real contrast with kap. Latin had no such contrast and kept Q for exactly one job, the /kw/ cluster, always with a U behind it. English still drags that U along for a distinction that had stopped existing before Rome was founded."},
+{c:"R",era:1,nm:"rēʾš",mean:"head",then:"/r/",now:"/r/",joined:"via Greek, c. 800 BC",
+ gk:"Ρ",gkn:"rho",pic:["M26,8 Q13,8 13,20 L8,26 L13,27 L13,33","M19,17 a1.5,1.5 0 1,0 0.1,0"],sign:["M13,33 L13,13 Q13,7 21,7 Q29,7 29,13 Q29,19 13,19"],
+ story:"A head in profile, with the nose. Rēʾš is the rosh of Rosh Hashanah, head of the year. Greek rho is drawn exactly like our P — which is why Latin had to add the kicking leg, to keep two letters apart that had never met before."},
+{c:"S",era:1,nm:"šīn",mean:"tooth",then:"/sh/",now:"/s/ and /z/",joined:"via Greek, c. 800 BC",
+ gk:"Σ",gkn:"sigma",pic:["M7,12 L14,28 L20,12 L26,28 L33,12"],sign:["M10,10 L16,24 L23,10 L29,24"],
+ story:"A tooth, or a row of them — the W-shape is a jaw. On the way through Greek it got tangled with a second Semitic hisser, samek, and the sigma that came out the far side was eventually tipped onto its side. Our S is a jaw lying down."},
+{c:"T",era:1,nm:"tāw",mean:"a mark, a signature",then:"/t/",now:"/t/",joined:"via Greek, c. 800 BC",
+ gk:"Τ",gkn:"tau",pic:["M9,9 L31,31","M31,9 L9,31"],sign:["M10,10 L30,30","M30,10 L10,30"],
+ story:"Tāw means mark — the cross you scratched to sign a thing you could not write, which is still what an X on a form means. It was the last letter of the Phoenician alphabet, and that is why the Hebrew for from A to Z is from aleph to tav."},
+{c:"U",era:4,nm:"from V",mean:"the rounded wāw",then:"—",now:"the vowel /u/",joined:"split from V, c. 1600",
+ gk:"Υ",gkn:"upsilon",pic:AB_HOOK,sign:["M9,8 L20,32 L31,8"],
+ story:"Latin V did two jobs, the vowel /u/ and the consonant. Scribes and then printers used the pointed form at the start of a word and the rounded one inside it — vpon, haue — so the choice was about position, not sound. Only around 1600 did the split flip to follow the sound instead, and U and V became two letters filed apart."},
+{c:"V",era:1,nm:"wāw",mean:"hook, tent peg",then:"/u/ and /w/",now:"/v/",joined:"via Etruscan, c. 700 BC",
+ gk:"Υ",gkn:"upsilon",pic:AB_HOOK,sign:["M9,8 L20,32 L31,8"],
+ story:"The Roman letter, inherited from wāw by way of Greek upsilon, spelling both /u/ and /w/. VENI VIDI VICI was said weni, widi, wiki; the /v/ sound is a late-Latin drift. Everything about U, V and W is a fifteen-hundred-year argument over what to do with one overloaded sign."},
+{c:"W",era:4,nm:"from V V",mean:"two of them",then:"—",now:"/w/",joined:"doubled from V, c. 1100",
+ gk:"Υ",gkn:"upsilon",pic:AB_HOOK,sign:["M5,10 L13,30 L20,10","M20,10 L27,30 L35,10"],
+ story:"Its name is the recipe. Latin had lost the /w/ sound, but the Germanic languages still had it, so scribes wrote the letter twice. Old English preferred a rune for the job — wynn, ƿ — and after 1066 the Norman scribes' double-u won. It is the only letter in the alphabet whose name takes three syllables to say."},
+{c:"X",era:1,nm:"samek",mean:"a pillar, a support",then:"/ks/",now:"/ks/, and the unknown",joined:"via Etruscan, c. 700 BC",
+ gk:"Χ",gkn:"chi",pic:["M20,7 L20,33","M12,12 L28,12","M12,20 L28,20","M12,28 L28,28"],sign:["M20,8 L20,32","M13,13 L27,13","M13,20 L27,20","M13,27 L27,27"],
+ story:"Our X is shaped from the western Greek chi, which in that part of the Greek world spelled the cluster /ks/; further back, the Semitic sign on this branch of the family is samek, a pillar or a support with crossbars. Rome parked it near the end because that is where borrowed things go. Its second career, as the unknown quantity, begins with Descartes in 1637."},
+{c:"Y",era:3,nm:"wāw, again",mean:"the same hook",then:"Greek /ü/",now:"vowel and /j/",joined:"borrowed, 1st century BC",
+ gk:"Υ",gkn:"upsilon",pic:AB_HOOK,sign:["M20,33 L20,20","M20,20 L9,8","M20,20 L31,8"],
+ story:"Borrowed twice from the same source. Rome already had V, descended from wāw, and then in the first century BC helped itself to Greek upsilon as well — purely so it could spell Greek loanwords like hymnus and Aegyptus. Romans called it i graeca, Greek i, and French still calls it i grec."},
+{c:"Z",era:3,nm:"zayin",mean:"a weapon",then:"/z/",now:"/z/",joined:"in, out, and back by 1st c. BC",
+ gk:"Ζ",gkn:"zeta",pic:["M20,6 L20,30","M13,12 L27,12","M20,30 L17,35","M20,30 L23,35"],sign:["M11,9 L29,9","M11,31 L29,31","M20,9 L20,31"],
+ story:"The oldest letter in the last position. Zayin was an axe or a sword, and it sat seventh in the Phoenician order — where Greek zeta still sits today. Around 300 BC Rome decided it was useless, struck it out, and handed its slot to the newly built G. Two and a half centuries later, Greek words made it necessary again, so it was readmitted at the back of the queue. Z is last because it was expelled and let back in."}
+];
+
+var AB_LOST = [
+ {ch:"þ",nm:"thorn",tx:"The th in the. A rune, kept by English scribes because Latin had nothing for the sound. Continental printers had no thorn in their type cases and substituted y, which is the whole of Ye Olde — it was always said the."},
+ {ch:"ð",nm:"eth",tx:"The other th, the one in this and breathe. Old English ran thorn and eth as near-interchangeable; both were gone by 1400, and English has spelled two distinct sounds with the same two letters ever since."},
+ {ch:"ƿ",nm:"wynn",tx:"The rune that did W's job before W did. It lost after the Norman Conquest, largely because it looked too much like thorn and like p."},
+ {ch:"ȝ",nm:"yogh",tx:"A throat sound between /g/ and /h/. It died into gh, which is why we spell night and laugh with letters nobody pronounces any more."},
+ {ch:"æ",nm:"ash",tx:"A vowel of its own in Old English, the a in cat. Demoted to a decoration in encyclopædia, and now not even that."},
+ {ch:"&",nm:"ampersand",tx:"For centuries this was recited as the twenty-seventh letter, after Z. Children ended the alphabet with X, Y, Z, and per se and — by itself, and — which slurred into the word ampersand. The alphabet was 27 letters long within living memory of print."}
+];
+
+(function(){
+  var W = document.getElementById('abWrap');
+  if(!W || W.dataset.abInit) return;
+  W.dataset.abInit = '1';
+
+  var STEPS = [
+    {n:"~30", when:"c. 1800 BC · Sinai", tx:"Semitic workers in Egypt borrow hieroglyphs and use them for <b>sounds</b>: an ox head is no longer an ox, it is the sound that starts the word. The set is unstable — around thirty signs, all consonants."},
+    {n:"22", when:"c. 1050 BC · Phoenicia", tx:"Settled at <b>twenty-two</b>, in the order we still recite today. No vowels are written at all; the reader supplies them from context."},
+    {n:"24", when:"c. 800 BC · Greece", tx:"Greeks borrow the lot. Five signs stand for consonants Greek cannot pronounce, so they are handed to <b>vowels</b> instead — the first writing to spell vowels out. A few new signs are tacked on the end."},
+    {n:"21", when:"c. 300 BC · Rome", tx:"Rome takes a western Greek alphabet through the Etruscans, drops what Latin has no use for, throws <b>Z</b> out as useless, and builds <b>G</b> to fill the empty slot."},
+    {n:"23", when:"1st century BC · Rome", tx:"Educated Romans need to spell Greek names, so <b>Y</b> and <b>Z</b> are imported and stuck on the end, where borrowed things go. The Latin alphabet is now finished."},
+    {n:"26", when:"c. 1100 – 1700 · England", tx:"<b>W</b> is written as a doubled V for a Germanic sound Latin had lost; then <b>J</b> pulls away from I and <b>U</b> from V. Nothing has been added since.", now:1}
+  ];
+
+  var esc = function(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  var glyph = function(paths, cls){
+    if(!paths) return '<div class="ab-none">—</div>';
+    var d = paths.map(function(p){ return '<path d="'+p+'"/>'; }).join('');
+    return '<svg class="ab-gl '+(cls||'')+'" viewBox="0 0 40 40" aria-hidden="true">'+d+'</svg>';
+  };
+
+  document.getElementById('abCount').innerHTML = STEPS.map(function(s){
+    return '<div class="ab-step'+(s.now?' ab-now':'')+'"><div class="ab-num">'+s.n+'<i>letters</i></div>'+
+           '<div class="ab-when">'+s.when+'</div><div class="ab-what">'+s.tx+'</div></div>';
+  }).join('');
+
+  document.getElementById('abLost').innerHTML = AB_LOST.map(function(l){
+    return '<div class="ab-lcard"><div class="ab-lch">'+esc(l.ch)+'</div><div class="ab-lnm">'+esc(l.nm)+'</div><div class="ab-ltx">'+esc(l.tx)+'</div></div>';
+  }).join('');
+
+  var chips = document.getElementById('abChips');
+  chips.innerHTML = '<button class="ab-chip" type="button" data-era="0" aria-pressed="true">All twenty-six</button>' +
+    [1,2,3,4].map(function(k){ var e = AB_ERAS[k];
+      return '<button class="ab-chip" type="button" data-era="'+k+'" aria-pressed="false" title="'+esc(e.note)+'">'+
+             '<span class="ab-dot" style="background:'+e.c+'"></span>'+esc(e.label)+' <small>'+e.n+'</small></button>';
+    }).join('');
+
+  var grid = document.getElementById('abGrid');
+  grid.innerHTML = AB.map(function(a,i){
+    return '<button class="ab-tile" type="button" data-i="'+i+'" data-era="'+a.era+'" style="--ab-era:'+AB_ERAS[a.era].c+'">'+
+           '<div class="ab-big">'+a.c+'</div>'+glyph(a.pic)+'<div class="ab-mean">'+esc(a.mean)+'</div></button>';
+  }).join('');
+
+  var det = document.getElementById('abDetail');
+  var cur = -1;
+
+  function link(when, name, inner){
+    return '<div class="ab-link">'+inner+'<div class="ab-lwhen">'+when+'</div><div class="ab-lname">'+name+'</div></div>';
+  }
+
+  function show(i){
+    var a = AB[i]; if(!a) return;
+    cur = i;
+    var era = AB_ERAS[a.era];
+    var chain =
+      link('c. 1800 BC', a.era===2 ? 'borrowed from C' : esc(a.nm)+' · '+esc(a.mean), glyph(a.pic)) +
+      link(a.era===2 ? 'c. 230 BC' : 'c. 1050 BC', a.era===2 ? 'C, with a bar added' : 'the Phoenician sign', glyph(a.sign)) +
+      link('c. 800 BC', a.gk ? 'Greek '+esc(a.gkn) : 'no Greek ancestor', a.gk ? '<div class="ab-lglyph">'+a.gk+'</div>' : '<div class="ab-none">—</div>') +
+      link('ours', esc(a.joined), '<div class="ab-lglyph">'+a.c+'</div>');
+
+    det.style.setProperty('--ab-era', era.c);
+    det.innerHTML =
+      '<div class="ab-dhead"><div><h3 class="ab-dtitle"><span>'+a.c+'</span>'+esc(a.mean)+'</h3>'+
+      '<div class="ab-tag">'+esc(era.label)+'</div></div>'+
+      '<div class="ab-nav"><button class="ab-nb" type="button" data-go="-1" aria-label="Previous letter">‹</button>'+
+      '<button class="ab-nb" type="button" data-go="1" aria-label="Next letter">›</button>'+
+      '<button class="ab-nb" type="button" data-go="0" aria-label="Close">×</button></div></div>'+
+      '<div class="ab-chain">'+chain+'</div>'+
+      '<p class="ab-body">'+esc(a.story)+'</p>'+
+      '<div class="ab-facts">'+
+        '<div class="ab-fact"><b>Ancestor</b>'+esc(a.nm)+'</div>'+
+        '<div class="ab-fact"><b>Sound then</b>'+esc(a.then)+'</div>'+
+        '<div class="ab-fact"><b>Sound now</b>'+esc(a.now)+'</div>'+
+        '<div class="ab-fact"><b>Route in</b>'+esc(a.joined)+'</div>'+
+      '</div>';
+    det.hidden = false;
+    Array.prototype.forEach.call(grid.children, function(t,k){
+      t.setAttribute('aria-current', k===i ? 'true' : 'false');
+    });
+  }
+
+  function close(){ det.hidden = true; cur = -1;
+    Array.prototype.forEach.call(grid.children, function(t){ t.setAttribute('aria-current','false'); }); }
+
+  grid.addEventListener('click', function(e){
+    var t = e.target.closest('.ab-tile'); if(!t) return;
+    var i = +t.dataset.i;
+    if(i === cur) { close(); } else { show(i); }
+  });
+
+  det.addEventListener('click', function(e){
+    var b = e.target.closest('[data-go]'); if(!b) return;
+    var g = +b.dataset.go;
+    if(g === 0){ close(); return; }
+    var n = cur + g;
+    if(n < 0) n = AB.length - 1;
+    if(n >= AB.length) n = 0;
+    show(n);
+  });
+
+  chips.addEventListener('click', function(e){
+    var b = e.target.closest('.ab-chip'); if(!b) return;
+    var k = +b.dataset.era;
+    Array.prototype.forEach.call(chips.children, function(c){
+      c.setAttribute('aria-pressed', c === b ? 'true' : 'false');
+    });
+    Array.prototype.forEach.call(grid.children, function(t){
+      t.classList.toggle('ab-dim', k !== 0 && +t.dataset.era !== k);
+    });
+  });
+
+  W.addEventListener('keydown', function(e){
+    if(cur < 0) return;
+    if(e.key === 'ArrowRight'){ show((cur+1) % AB.length); e.preventDefault(); }
+    else if(e.key === 'ArrowLeft'){ show((cur-1+AB.length) % AB.length); e.preventDefault(); }
+    else if(e.key === 'Escape'){ close(); }
+  });
+})();"""
+
+
+def _alphabet_panel():
+    """Where the 26 letters came from: the picture each one started as,
+    and why the alphabet stops at twenty-six. Static reference — no data
+    behind it, so it renders the same for everyone."""
+    return ("<section id='alphabet' class='tabpanel hidden'><h1>Where the letters came from</h1><p class='sub'>Twenty-six accidents in a fixed order. Every letter below started as a picture of a thing, and the number 26 is a running total nobody ever chose. Click a letter for the four stages it came through.</p>"
+            + _ALPHABET_CSS + _ALPHABET_BODY
+            + "</section>"
+            + "<script>" + _ALPHABET_JS + "</script>")
 
 def _pronscore_panel():
     """Embedded reference for how the Azure pronunciation score is built."""
@@ -9858,32 +10765,22 @@ _READ_VOCAB_JS = r"""
  function isDone(w){ return !!done()[w]; }
  function setDone(w,on){ var d=done(); if(on) d[w]=1; else delete d[w]; S.set(DONEKEY,d); }
 
- function mark(sentence, word){
-   // Bold the target inside its own sentence, matching the word only on
-   // boundaries so "reach" doesn't light up inside "reached".
-   if(!sentence) return '';
-   var safe=word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-   var re=new RegExp("(^|[^A-Za-z'])("+safe+")([^A-Za-z']|$)","i");
-   var out=S.esc(sentence);
-   var m=out.match(re);
-   if(!m) return out;
-   return out.replace(re, function(_a,pre,hit,post){ return pre+"<b style='color:var(--accent)'>"+hit+"</b>"+post; });
- }
+ // Deliberately just the word. An example sentence and the recording it came
+ // from read as provenance you already know -- the whole panel is words out of
+ // your own rewrites -- and they turn thirty entries into a page you scroll
+ // instead of a list you scan.
  function card(x){
    var badge=x.p>1 ? "<span class='hint'> · in "+x.p+" passages</span>" : "";
    var root=x.root ? " <span class='hint'>· ending on <b>"+S.esc(x.root)+"</b>, which you do say</span>" : "";
    var d=isDone(x.w);
-   return "<div class='gapw' style='padding:12px 2px;border-bottom:1px solid var(--line)"+(d?";opacity:.45":"")+"'>"+
+   return "<div class='gapw' style='padding:7px 2px;border-bottom:1px solid var(--line)"+(d?";opacity:.45":"")+"'>"+
      "<div style='display:flex;gap:10px;align-items:baseline;flex-wrap:wrap'>"+
-       "<span data-say=\""+S.esc(x.w)+"\" style='font-weight:700;font-size:17px;color:var(--accent);cursor:pointer' "+
+       "<span data-say=\""+S.esc(x.w)+"\" style='font-weight:700;font-size:16px;color:var(--accent);cursor:pointer' "+
          "title='Click to hear it'>"+S.esc(x.w)+"</span>"+
        badge+root+
        "<button class='btn small rvdone' data-w=\""+S.esc(x.w)+"\" style='margin-left:auto;padding:2px 9px'>"+
          (d?"↩ Put back":"✓ Studied")+"</button>"+
      "</div>"+
-     (x.ex ? "<p class='hint' style='margin:6px 0 0;font-style:italic'>“"+mark(x.ex,x.w)+"”</p>" +
-             (x.src?"<p class='hint' style='margin:2px 0 0;font-size:12px'>— "+S.esc(x.src)+"</p>":"")
-           : "")+
    "</div>";
  }
  function render(){
@@ -9977,38 +10874,6 @@ _READ_VOCAB_JS = r"""
 """
 
 
-def _gap_examples(passages, words):
-    """One real sentence per gap word, taken from the passage it appeared in.
-
-    A bare word list is a vocabulary quiz. The sentence is what makes it
-    studiable: it shows the word doing the job it was brought in to do, in a
-    rewrite of something the speaker themselves said. Sentences that are too
-    short to carry meaning or long enough to bury the word are passed over in
-    favour of a later one, and only the first passage that offers a usable
-    sentence is consulted, so a word appearing ten times still costs one lookup.
-
-    A second pass then drops the length preference for whatever the first pass
-    could not place. Roughly one gap word in twenty only ever occurs in a very
-    long or very terse sentence, and an awkward example is worth far more than a
-    bare word with no context at all.
-    """
-    want = set(words)
-    out = {}
-    for lo, hi in ((40, 240), (0, 10 ** 6)):
-        for p in passages:
-            if not want:
-                return out
-            for raw in re.split(r"(?<=[.!?])\s+", p.get("text") or ""):
-                s = " ".join(raw.split())
-                if not (lo <= len(s) <= hi):
-                    continue
-                hits = want.intersection(_tokenize(s))
-                for w in hits:
-                    out[w] = {"ex": s, "src": p.get("title") or p.get("stem") or ""}
-                want -= hits
-    return out
-
-
 def _reading_vocab_panel(hidden=True):
     """The third vocabulary — and deliberately only its gap.
 
@@ -10036,13 +10901,8 @@ def _reading_vocab_panel(hidden=True):
     known_base = {w: 1 for w in spoken}
     gap = [w for w in counts
            if w not in spoken and w not in _FUNCTION_WORDS]
-    examples = _gap_examples(load_polished(), gap)
-    rows = []
-    for w in gap:
-        e = examples.get(w, {})
-        rows.append({"w": w, "n": counts[w], "p": pcount[w],
-                     "bases": _base_forms(w),
-                     "ex": e.get("ex", ""), "src": e.get("src", "")})
+    rows = [{"w": w, "n": counts[w], "p": pcount[w], "bases": _base_forms(w)}
+            for w in gap]
     rows.sort(key=lambda r: (-r["p"], -r["n"], r["w"]))
     payload = json.dumps(rows, ensure_ascii=False).replace("</", "<\\/")
     base_idx = json.dumps(known_base, ensure_ascii=False).replace("</", "<\\/")
@@ -10365,6 +11225,7 @@ def _skill_panels(items):
             + _reading_panel(items) + _knowledge_panel() + _ed_panel() + _s_panel()
             + _retro_panel()
             + _howto_panel()
+            + _alphabet_panel()
             + _pronscore_panel())
 
 
@@ -10649,7 +11510,7 @@ def _weekly_review_panel(history, items=None, embedded=False):
 
 
 def generate_dashboard_html(items, history=None, extra_nav="", extra_panels="",
-                            active="summary"):
+                            active="summary", nav_after=None):
     """One self-contained page: a sidebar to switch between every recording,
     plus a Summary tab with the improvement-over-time curve.
 
@@ -10658,6 +11519,9 @@ def generate_dashboard_html(items, history=None, extra_nav="", extra_panels="",
     extra_nav   : extra sidebar HTML inserted at the top (e.g. a "New analysis" link)
     extra_panels: extra <section class='tabpanel'> HTML (e.g. an upload form)
     active      : which panel id starts visible
+    nav_after   : {panel-id: sidebar HTML} placed directly BELOW that entry, so
+                  a caller's panel can sit inside the running order rather than
+                  only above it
     """
     items = list(items or [])
     # newest first in the sidebar; summary curve wants oldest->newest
@@ -10669,6 +11533,17 @@ def generate_dashboard_html(items, history=None, extra_nav="", extra_panels="",
         return " class='active'" if pid == active else ""
 
     nav = extra_nav
+    # A caller's panel usually belongs somewhere in the middle of this list
+    # rather than above it: Practice single word is the next thing you do after
+    # Speaking vocabulary, and reads as an orphan up beside the settings link.
+    # Keys are consumed as they are used and anything left over is appended, so
+    # a typo shows up at the bottom of the sidebar instead of quietly deleting a
+    # panel's only way in.
+    _after = dict(nav_after or {})
+
+    def after(pid):
+        return _after.pop(pid, "")
+
     # Summary sits under the action-oriented views (or comes from the web nav).
     if "data-panel='summary'" not in extra_nav:
         nav += "<a data-panel='summary'%s>📈 Summary &amp; progress</a>" % acls("summary")
@@ -10678,6 +11553,7 @@ def generate_dashboard_html(items, history=None, extra_nav="", extra_panels="",
     # top-level and can never be collapsed out of sight.
     nav += ("<a data-panel='vocabspeak'>🗣️ Speaking vocabulary"
             "<small>what you produce</small></a>")
+    nav += after("vocabspeak")
     nav += "<a data-panel='dictation'>🎧 Listening — dictation</a>"
     nav += "<a data-panel='listenlog'>📋 Listening error log</a>"
     nav += ("<a data-panel='vocablisten'>🎧 Listening vocabulary"
@@ -10710,6 +11586,9 @@ def generate_dashboard_html(items, history=None, extra_nav="", extra_panels="",
     nav += ("<a data-panel='vocabdepth'>🧬 Word families &amp; lemmas"
             "<small>the size behind the count</small></a>")
     nav += "<a data-panel='knowledge'>📕 Vowels &amp; consonants 101</a>"
+    # the letters themselves, behind the sounds: static, and read once
+    nav += ("<a data-panel='alphabet'>🔤 Where the letters came from"
+            "<small>26 accidents, A to Z</small></a>")
     nav += ("<a data-panel='edsound'>🔚 ‑ed endings"
             "<small>past tense: /ɪd/, /t/ or /d/</small></a>")
     # directly after ‑ed: it is the same voicing rule on a different ending, and
@@ -10717,6 +11596,8 @@ def generate_dashboard_html(items, history=None, extra_nav="", extra_panels="",
     nav += ("<a data-panel='ssound'>🔚 ‑s endings"
             "<small>plurals &amp; verbs: /ɪz/, /s/ or /z/</small></a>")
     nav += "<a data-panel='pronscore'>🧮 How scoring works</a>"
+    for _stray in _after.values():   # an unmatched key, rather than nothing
+        nav += _stray
     nav += "<p class='navsec'>Recordings</p>"
     # map each recording (date, title) to its report panel id, so the Summary
     # table rows can link straight to the detailed report
@@ -11604,6 +12485,51 @@ def _practice_time_section(rows):
             % (stats, btns, charts, _esc(best_day), _fmt_total(best_sec)))
 
 
+# The session table is the one long list in the app that never paged. At 111
+# recordings it is the whole panel, and the charts above it — which are the
+# reason to open this page — get pushed off the screen. It pages client-side,
+# off the same EC_PAGE the vocabulary lists use, because the rows carry their
+# real history index in `deleteSession(i)` and re-numbering them per page would
+# delete the wrong recording.
+_SESSION_PAGER_JS = r"""
+<script>
+(function(){
+  var PER=(window.EC_PAGE||30);
+  var box=document.getElementById('seshist'), bar=document.getElementById('sespager');
+  if(!box||!bar) return;
+  var rows=box.querySelectorAll('tr.sesrow');
+  if(rows.length<=PER) return;          // one page's worth: no controls at all
+  var pages=Math.ceil(rows.length/PER), page=0;
+  // Deleting a row reloads the whole page, so without this you are thrown back
+  // to page 1 every time you remove something from page 3.
+  try{ var v=sessionStorage.getItem('ec_seshist_page');
+       if(v!==null) page=Math.max(0,Math.min(parseInt(v,10)||0,pages-1)); }catch(_){}
+  function draw(){
+    var start=page*PER, end=start+PER;
+    // display, not the hidden attribute: a `tr` carries a display value from
+    // the table stylesheet that [hidden] would lose to.
+    for(var i=0;i<rows.length;i++) rows[i].style.display=(i<start||i>=end)?'none':'';
+    bar.innerHTML="<div style='display:flex;gap:10px;align-items:center;"+
+      "justify-content:center;margin:10px 2px'>"+
+      "<button class='btn small spage' data-d='-1'"+(page<=0?' disabled':'')+">\u25C0 Prev</button>"+
+      "<span class='hint'>page "+(page+1)+" of "+pages+" \u00b7 "+rows.length+" recordings</span>"+
+      "<button class='btn small spage' data-d='1'"+(page>=pages-1?' disabled':'')+">Next \u25B6</button></div>";
+    try{ sessionStorage.setItem('ec_seshist_page',page); }catch(_){}
+  }
+  bar.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('.spage');
+    if(!b||b.disabled) return;
+    page+=parseInt(b.getAttribute('data-d'),10);
+    if(page<0) page=0; if(page>pages-1) page=pages-1;
+    draw();
+    box.scrollIntoView(true);   // a new page starts at its first row
+  });
+  draw();
+})();
+</script>
+"""
+
+
 def _progress_body(history, items=None, rec_ids=None):
     """Inner HTML: improvement curve (SVG) + delta chips + session table."""
     n = len(history)
@@ -11762,7 +12688,7 @@ def _progress_body(history, items=None, rec_ids=None):
         cells += ("<td style='text-align:right'><button class='btn small' "
                   "onclick='deleteSession(%d)' title='Remove this row from history' "
                   "style='background:#3a2029;color:#ff9db0'>&#10005;</button></td>" % idx)
-        body += "<tr>" + cells + "</tr>"
+        body += "<tr class='sesrow'>" + cells + "</tr>"
 
     total_line = ""
     if total_sec > 0:
@@ -11777,9 +12703,11 @@ def _progress_body(history, items=None, rec_ids=None):
             "top of this page.</p>"
             "<div class='chartcard'>%s<div class='legend'>%s</div></div>%s"
             "%s"                              # time-spent charts
-            "%s<table><tr>%s</tr>%s</table>"
+            "%s<div id='seshist'><table><tr>%s</tr>%s</table></div>"
+            "<div id='sespager'></div>%s"
             % (n, chart, legend, deltas,
-               _practice_time_section(practice_rows), total_line, head, body))
+               _practice_time_section(practice_rows), total_line, head, body,
+               _SESSION_PAGER_JS))
 
 
 # Target overall pronunciation score. No longer rendered as its own progress
@@ -11799,7 +12727,7 @@ def _blind_spots(items):
                 tok = (w.get("word", "") or "").lower().strip(".,!?;:")
                 if tok:
                     words[tok] += 1
-        for g in d.get("grammar", []):
+        for g in usable_grammar(d.get("grammar")):
             if g.get("rule"):
                 rules[g["rule"]] += 1
         for c in d.get("word_choice", []):
@@ -12143,7 +13071,16 @@ DEMO_DATA = {
     "date": str(date.today()),
     "duration": "≈ 2 min",
     "duration_sec": 118.0,
-    "level_estimate": "B2 (reaching C1)",
+    "old_habits": [
+        {"pattern": "Tense and aspect drift",
+         "status": "recurred",
+         "evidence": ["I join the team in 2019 and stayed four years",
+                      "then I move to the risk desk"]},
+        {"pattern": "Dropped articles",
+         "status": "avoided",
+         "evidence": ["I worked at a mid-sized bank",
+                      "the model we shipped last spring"]},
+    ],
     "overall_summary": (
         "Strong content and a clear narrative arc (background → track record "
         "→ flagship project → communication skills → fit). The main work "
