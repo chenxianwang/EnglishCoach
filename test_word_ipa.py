@@ -35,16 +35,28 @@ if not ec._cmu() and not ec._CMU:
 # -- the weak/strong vowel pairs --------------------------------------------
 # ER is the NURSE vowel when stressed and r-coloured schwa when not. Both can
 # occur in one word, which is the case that catches a table-only mapping.
-check("stressed ER is the NURSE vowel", ec.word_ipa("bird"), "/bɜrd/")
-check("unstressed ER is r-coloured schwa", ec.word_ipa("letter"), "/ˈletər/")
-check("a word with both keeps them apart", ec.word_ipa("murder"), "/ˈmɜrdər/")
-check("unstressed ER after a stressed vowel", ec.word_ipa("father"), "/ˈfɑðər/")
+# GA spells the pair /ɝ/ and /ɚ/, which is also what Azure returns for en-US.
+check("stressed ER is the NURSE vowel", ec.word_ipa("bird"), "/bɝd/")
+check("unstressed ER is r-coloured schwa", ec.word_ipa("letter"), "/ˈlɛtɚ/")
+check("a word with both keeps them apart", ec.word_ipa("murder"), "/ˈmɝdɚ/")
+check("unstressed ER after a stressed vowel", ec.word_ipa("father"), "/ˈfɑðɚ/")
 
 # AH is the same story and was already handled; it is checked so a refactor of
 # the weak-form table cannot quietly drop one of the two entries.
 check("stressed AH is the STRUT vowel", ec.word_ipa("cup"), "/kʌp/")
 check("unstressed AH is schwa", ec.word_ipa("about"), "/əˈbaʊt/")
-check("a word with both keeps them apart", ec.word_ipa("other"), "/ˈʌðər/")
+check("a word with both keeps them apart", ec.word_ipa("other"), "/ˈʌðɚ/")
+
+# -- the column must agree with the grader -----------------------------------
+# These are not stylistic choices. Azure scores every recording against en-US
+# (see azure_pronunciation), and a column printing a British target made a
+# correct American vowel look like a miss -- "depth" was shown as /depθ/ while
+# Azure graded /dɛpθ/. Each expectation below was read back from Azure itself
+# on 2026-10-04 by assessing a clip with phoneme_alphabet="IPA".
+check("DRESS is the American ɛ, not e", ec.word_ipa("depth"), "/dɛpθ/")
+check("FLEECE carries no length mark", ec.word_ipa("see"), "/si/")
+check("GOOSE carries no length mark", ec.word_ipa("too"), "/tu/")
+check("GOAT starts back, not at schwa", ec.word_ipa("go"), "/ɡoʊ/")
 
 # -- stress marking ----------------------------------------------------------
 check("monosyllables carry no stress mark", ec.word_ipa("cat"), "/kæt/")

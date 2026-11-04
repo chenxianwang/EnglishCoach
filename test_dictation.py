@@ -134,6 +134,54 @@ check("first_seen records the earliest session",
 check("empty corpus doesn't divide by zero",
       ec.speaking_vocabulary([])["ttr"] == 0.0)
 
+# --- strict: what a surplus word costs ---------------------------------------
+# Transcription is exact by definition, so a word that was never said has to
+# cost something. Lenient grading is what the photo-recall panel wants, where
+# saying more than the reference is fluency rather than error.
+def strict(ref, typed):
+    return ec.dictation_check(ref, typed, strict=True)
+
+r = strict("court barrier", "court barrier")
+check("strict: an exact answer still scores 100", r["score"] == 100, str(r["score"]))
+check("strict: an exact answer has no extras", r["extra"] == 0, str(r["extra"]))
+
+r = strict("court barrier", "the court barrier")
+check("strict: a surplus word drops the score below 100", r["score"] == 67, str(r["score"]))
+check("strict: every reference word still counted as caught",
+      r["correct"] == r["total"] == 2, "%s/%s" % (r["correct"], r["total"]))
+check("strict: the surplus is reported", r["extra"] == 1, str(r["extra"]))
+check("strict: a surplus word is not perfect", r["perfect"] is False)
+
+check("lenient still lets a surplus word ride free",
+      ec.dictation_check("court barrier", "the court barrier")["score"] == 100)
+check("lenient reports the surplus without charging for it",
+      ec.dictation_check("court barrier", "the court barrier")["extra"] == 1)
+
+# The point of the change: under strict the two ways of saying "word for word"
+# can no longer disagree, which is what the retirement rule reads.
+import itertools as _it
+import random as _rnd
+_rnd.seed(20260918)
+_words = "a b c d e f".split()
+_mismatch = []
+for _n in range(1, 5):
+    for _ref in _it.product(_words, repeat=_n):
+        for _m in range(0, 5):
+            _hyp = tuple(_rnd.choice(_words) for _ in range(_m))
+            _r = ec.dictation_check(" ".join(_ref), " ".join(_hyp), strict=True)
+            if (_r["score"] == 100) != _r["perfect"]:
+                _mismatch.append((_ref, _hyp, _r["score"], _r["perfect"]))
+check("strict: a score of 100 and 'perfect' are the same claim",
+      not _mismatch, str(_mismatch[:3]))
+
+r = strict("splash", "")
+check("strict: an empty answer still scores 0", r["score"] == 0, str(r["score"]))
+r = strict("", "anything at all")
+check("strict: an empty reference doesn't divide by zero", r["score"] == 0, str(r["score"]))
+
+r = strict("court barrier", "court barriers")
+check("strict: a wrong word is charged once, not twice", r["score"] == 50, str(r["score"]))
+
 for name, detail in PASS:
     print("  ok    %s" % name)
 for name, detail in FAIL:

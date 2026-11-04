@@ -1380,6 +1380,53 @@ _PRACTICE_JS = r"""
  // It lives out here so a re-render (a new score, a sort, a filter) rebuilds
  // the open card instead of closing it.
  var OPEN=null;
+ // Which sound the table is filtered to, or null. Deliberately NOT persisted:
+ // it is a drill you are in the middle of, not a preference, and coming back
+ // tomorrow to a table silently showing 23 of your 957 words would read as
+ // data loss.
+ var SNDF=null;
+ var OWN_URL=null, OWN_REQUEST=0, COMPARE=null;
+ function closeCompare(){
+   COMPARE=null;
+   if(window.PracticeCompare) window.PracticeCompare.close();
+ }
+ function mountCompare(){
+   var slot=document.getElementById('pw-compare-slot');
+   if(slot && window.PracticeCompare) window.PracticeCompare.mount(slot);
+   else if(COMPARE) closeCompare();
+ }
+ function stopOwn(){
+   OWN_REQUEST++;
+   var box=document.getElementById('pw-playback'); if(box) box.hidden=true;
+   var a=document.getElementById('pw-own-audio');
+   if(a){ a.pause(); a.removeAttribute('src'); a.load(); }
+   if(OWN_URL){ URL.revokeObjectURL(OWN_URL); OWN_URL=null; }
+ }
+ function playOwn(word){
+   stopOwn(); stopSay();
+   if(window.PracticeCompare) window.PracticeCompare.pause();
+   var token=OWN_REQUEST, box=document.getElementById('pw-playback');
+   var label=document.getElementById('pw-own-label'), note=document.getElementById('pw-own-note');
+   var audio=document.getElementById('pw-own-audio');
+   box.hidden=false; audio.hidden=true;
+   label.textContent='Your latest recording of “'+word+'”';
+   note.textContent='Loading…';
+   fetch('/practice_audio?word='+encodeURIComponent(word),{cache:'no-store'})
+     .then(function(r){
+       if(r.status===404) throw new Error('No saved recording yet. Earlier attempts kept scores only. Record this word again, then click My sound.');
+       if(!r.ok || r.redirected) throw new Error('Could not load your recording. Refresh the page and try again.');
+       return r.blob();
+     }).then(function(blob){
+       if(token!==OWN_REQUEST) return;
+       OWN_URL=URL.createObjectURL(blob); audio.src=OWN_URL; audio.hidden=false;
+       note.textContent='';
+       audio.onerror=function(){ if(token===OWN_REQUEST) note.textContent='Could not play this recording. Please record the word again.'; };
+       var p=audio.play();
+       if(p&&p.catch) p.catch(function(){
+         if(token===OWN_REQUEST) note.textContent='Press Play below to hear your recording.';
+       });
+     }).catch(function(e){ if(token===OWN_REQUEST) note.textContent=e.message; });
+ }
  function base(){ return window.PRACTICE_WORDS||[]; }
  function st(){ return window.SkillStore; }
  function custom(){ return st().get('pw_custom',[]); }
@@ -1488,6 +1535,62 @@ _PRACTICE_JS = r"""
        (i===worst?(";box-shadow:0 0 0 1px "+c):'')+"'>"+
        "<i>"+st().esc(o.p)+"</i><u style='color:"+c+"'>"+
        ((o.s==null)?'\u2014':o.s)+"</u></b>"; }).join('')+"</div>";
+ }
+
+ // ---- Weakest sounds: the same data, asked the other way round ----
+ //
+ // The chips on a row say which sound is weak in THAT word. This rolls them up
+ // across every word you have attempted, which is the question the table could
+ // not answer: not "what is wrong with depth" but "what is wrong with me". It
+ // is the difference between 957 separate problems and about four.
+ //
+ // One vote per word, not per attempt. A word drilled a hundred times must not
+ // outweigh twenty words tried twice -- otherwise this just ranks whatever you
+ // happened to practise most. Where a sound occurs twice in one word its
+ // occurrences are averaged first, so "thirtieth" still votes once on the th.
+ function soundStats(ms){
+   var goal=mX(), agg={};
+   ms.forEach(function(m){
+     if(!m.pm) return;
+     var per={};
+     m.pm.forEach(function(o){ if(o.avg!=null) (per[o.p]||(per[o.p]=[])).push(o.avg); });
+     Object.keys(per).forEach(function(p){
+       var v=per[p], mean=v.reduce(function(a,b){return a+b;},0)/v.length;
+       var a=agg[p]||(agg[p]={p:p,sum:0,n:0,weak:0});
+       a.sum+=mean; a.n++; if(mean<goal) a.weak++; });
+   });
+   return Object.keys(agg).map(function(k){
+       var a=agg[k]; a.mean=Math.round(a.sum/a.n); return a; })
+     // A sound needs some evidence AND somewhere to go: one weak word is an
+     // anecdote, and a sound already at your bar everywhere is not a drill.
+     .filter(function(a){ return a.n>=3 && a.weak>=2; })
+     .sort(function(x,y){ return x.mean-y.mean || y.weak-x.weak; });
+ }
+ // Does this word carry that sound below the bar? Averaged over its occurrences
+ // and over every attempt, so one bad take does not pull a word into the drill.
+ function hasWeak(m,p){
+   if(!m.pm) return false;
+   var v=m.pm.filter(function(o){ return o.p===p && o.avg!=null; });
+   if(!v.length) return false;
+   return v.reduce(function(a,o){ return a+o.avg; },0)/v.length < mX();
+ }
+ function soundBar(ss){
+   if(!ss.length) return '';
+   var goal=mX();
+   var chips=ss.slice(0,8).map(function(a){
+     var on=(SNDF===a.p);
+     var c=a.mean>=goal?'#43c59e':(a.mean>=goal-15?'#ffb454':'#ff6b6b');
+     return "<button class='btn small pwsndf' data-snd=\""+st().esc(a.p)+"\" title='"+
+       a.weak+" of the "+a.n+" words carrying this sound average under "+goal+
+       "' style='"+(on?"background:var(--accent);color:#08222b;border-color:var(--accent)":"")+"'>"+
+       "<span style='font-family:ui-monospace,SFMono-Regular,Menlo,monospace'>"+st().esc(a.p)+"</span> "+
+       "<b style='color:"+(on?'#08222b':c)+"'>"+a.mean+"</b> "+
+       "<span style='opacity:.75'>"+a.weak+"</span></button>"; }).join(' ');
+   return "<div style='display:flex;gap:7px;align-items:center;margin:8px 2px 2px;flex-wrap:wrap'>"+
+     "<span class='hint' title='Your average on each sound across every word you have attempted, worst first. The second number is how many words it is still costing you.'>"+
+     "Weakest sounds \u2193</span>"+chips+
+     (SNDF?(" <button class='btn small pwsndf' data-snd='' style='background:#1f3542'>\u2715 clear</button>"):"")+
+     "</div>";
  }
 
  // ---- How to improve: one spoken paragraph per word ----
@@ -1603,6 +1706,7 @@ _PRACTICE_JS = r"""
      var va=sortVal(a),vb=sortVal(b);
      if(SORT.key==='word'){ return SORT.dir==='asc'?(va<vb?-1:va>vb?1:0):(va<vb?1:va>vb?-1:0); }
      return SORT.dir==='asc'? va-vb : vb-va; });
+   if(COMPARE && !ms.some(function(m){return m.word.toLowerCase()===COMPARE;})) closeCompare();
    var mastered=ms.filter(isMastered).length;
    var left=ms.length-mastered;
    var pct=ms.length?Math.round(mastered/ms.length*100):0;
@@ -1619,7 +1723,17 @@ _PRACTICE_JS = r"""
      "<div class='sb-t' style='height:8px;margin:0 2px 4px'><div class='sb-f' style='width:"+pct+"%'></div></div>";
    var status="<div id='pw-status' class='hint' style='margin:8px 2px;min-height:18px'></div>";
    var mask=st().get('pw_hidemastered',false);
-   var shown=mask?ms.filter(function(m){return !isMastered(m);}):ms;
+   var ss=soundStats(ms);
+   // A sound filter survives a re-render, but not the sound leaving the list --
+   // drill the th until it clears your bar everywhere and the filter it was
+   // holding would otherwise show an empty table with no way back.
+   if(SNDF && !ss.some(function(a){ return a.p===SNDF; })) SNDF=null;
+   // Picking a sound IS the selection, so it overrides Hide mastered rather
+   // than intersecting with it: a word can sit at 90 overall on the strength of
+   // its other sounds while the one you came here for is still at 50, and that
+   // word is the whole point of the filter.
+   var shown = SNDF ? ms.filter(function(m){ return hasWeak(m,SNDF); })
+                    : (mask?ms.filter(function(m){return !isMastered(m);}):ms);
    var fbtn="<button class='btn small' onclick='PW.toggleMask()' style='"+(mask?'background:var(--accent);color:#08222b;border-color:var(--accent)':'')+"'>"+(mask?'☑':'☐')+" Hide mastered</button>";
    // The rule sits outside the button and stays visible whether the filter is
    // on or off, because it defines the "mastered" count in the summary above
@@ -1634,11 +1748,18 @@ _PRACTICE_JS = r"""
    var fbar="<div style='display:flex;gap:12px;align-items:center;margin:10px 2px 4px;flex-wrap:wrap'>"+fbtn+frule+
      "<span class='hint'>showing "+shown.length+" of "+ms.length+"</span>"+
      "<span style='flex:1'></span>"+
-     "<button class='btn small' onclick='PW.reset()' style='background:#3a2030;border-color:#5a2a3a;color:#ff9db0'>🗑 Reset history</button></div>";
+     "<button class='btn small' onclick='PW.reset()' style='background:#3a2030;border-color:#5a2a3a;color:#ff9db0'>🗑 Reset history</button></div>"+
+     soundBar(ss)+
+     (SNDF?("<div class='hint' style='margin:6px 2px 0'>Showing every word whose <b style='font-family:ui-monospace,SFMono-Regular,Menlo,monospace'>"+
+            st().esc(SNDF)+"</b> averages under "+mX()+", mastered or not \u2014 "+
+            shown.length+" word"+(shown.length===1?'':'s')+".</div>"):"");
    if(!ms.length){ el.innerHTML=summary+fbar+status+"<div class='card'>No words yet — add one above, or analyze a recording to auto-fill your blind spots.</div>"; return; }
    function hd(k,label,center){ var ar=SORT.key===k?(SORT.dir==='asc'?' ▲':' ▼'):'';
      return "<th onclick='PW.sort(\""+k+"\")' style='cursor:pointer"+(center?';text-align:center':'')+"'>"+label+ar+"</th>"; }
-   if(!shown.length){ el.innerHTML=summary+fbar+status+"<div class='card'>🎉 Every word is mastered (last "+mN()+" tries ≥ "+mX()+"). Untick the filter to see them all.</div>"; return; }
+   if(!shown.length){ closeCompare(); el.innerHTML=summary+fbar+status+"<div class='card'>"+
+     (SNDF?("\ud83c\udf89 No word has <b>"+st().esc(SNDF)+"</b> under "+mX()+" any more. Clear the sound filter to see them all.")
+          :("\ud83c\udf89 Every word is mastered (last "+mN()+" tries \u2265 "+mX()+"). Untick the filter to see them all."))+
+     "</div>"; return; }
    var rows=shown.map(function(m){
      var open=(OPEN===m.word.toLowerCase());
      return "<tr>"+
@@ -1649,18 +1770,22 @@ _PRACTICE_JS = r"""
        "<td style='text-align:center'>"+num(m.last)+"</td>"+
        "<td style='text-align:center'>"+num(m.best)+"</td>"+
        "<td style='text-align:center' class='hint'>"+m.tries+"</td>"+
-       "<td style='text-align:right;white-space:nowrap'>"+
+       "<td style='text-align:right'><div class='pw-actions'>"+
          "<button class='btn small pwhow' data-word=\""+S.esc(m.word)+"\""+
            (open?" style='background:var(--accent);color:#08222b;border-color:var(--accent)'":"")+
            " title='How to improve this word — hear it'>💡</button> "+
          "<button class='btn small' data-say=\""+S.esc(m.word)+"\" title='Hear the word itself'>🔊</button> "+
+         "<button class='btn small pwmy' data-word=\""+S.esc(m.word)+"\" title='Hear your latest saved recording'>▶ My sound</button> "+
+         "<button class='btn small pwcompare' data-word=\""+S.esc(m.word)+"\" aria-expanded='"+(COMPARE===m.word.toLowerCase())+"' title='Compare your recording with Microsoft speech'>▥ Compare</button> "+
          "<button class='btn small rec pwrec' data-word=\""+S.esc(m.word)+"\">● Rec</button> "+
-         "<button class='btn small pwdel' style='background:#1f3542' data-word=\""+S.esc(m.word)+"\">✕</button></td></tr>"+
+         "<button class='btn small pwdel' style='background:#1f3542' data-word=\""+S.esc(m.word)+"\">✕</button></div></td></tr>"+
+       (COMPARE===m.word.toLowerCase()?"<tr><td colspan='7' style='padding:0;white-space:normal'><div id='pw-compare-slot'></div></td></tr>":"")+
        (open?("<tr class='pwhowrow'><td colspan='7' style='padding:0'>"+howCard(m)+"</td></tr>"):"");
    }).join('');
    el.innerHTML=summary+fbar+status+"<div class='pwtwrap'><table class='pwt'><tr>"+
      hd('word','Word')+"<th>IPA &middot; per-sound (last)</th>"+hd('avg',"Trend (avg · goal "+mX()+")")+hd('last','Last',1)+
      hd('best','Best',1)+hd('tries','Tries',1)+"<th></th></tr>"+rows+"</table></div>";
+   mountCompare();
    fetchIPA(ms.map(function(m){return m.word;}));
  }
  function fetchIPA(list){
@@ -1668,10 +1793,17 @@ _PRACTICE_JS = r"""
    var miss=[]; list.forEach(function(w){ if(IPA[w.toLowerCase()]===undefined) miss.push(w); });
    if(!miss.length) return;
    _ipaBusy=true;
-   fetch('/ipa?words='+encodeURIComponent(miss.join(','))).then(function(r){return r.json();}).then(function(j){
-     miss.forEach(function(w){ var k=w.toLowerCase(); IPA[k]=(j[k]||''); });
+   // One batch per render, not the whole table. /ipa takes its words in the
+   // query string and this list can be a thousand words long, which overruns
+   // the server's URL limit -- and a 414 left every IPA cell blank with no way
+   // to recover, because a word that failed to arrive is still "missing" and
+   // the next attempt rebuilt exactly the same oversized request. render() is
+   // called on success, so the remaining batches follow on their own.
+   var batch=miss.slice(0,120);
+   fetch('/ipa?words='+encodeURIComponent(batch.join(','))).then(function(r){return r.json();}).then(function(j){
+     batch.forEach(function(w){ var k=w.toLowerCase(); IPA[k]=(j[k]||''); });
      st().set('pw_ipa',IPA); _ipaBusy=false; render();
-   }).catch(function(){ miss.forEach(function(w){ IPA[w.toLowerCase()]=''; }); _ipaBusy=false; });
+   }).catch(function(){ batch.forEach(function(w){ IPA[w.toLowerCase()]=''; }); _ipaBusy=false; });
  }
  // Delete carries the word in a data- attribute rather than an inline
  // onclick argument. JSON.stringify escapes " and \\ but not ', so a word like
@@ -1685,6 +1817,10 @@ _PRACTICE_JS = r"""
    var b=e.target.closest && e.target.closest('.pwhow'); if(!b)return;
    window.PW.how(b.getAttribute('data-word'));
  });
+ document.addEventListener('click',function(e){
+   var b=e.target.closest && e.target.closest('.pwsndf'); if(!b)return;
+   window.PW.filterSound(b.getAttribute('data-snd')||'');
+ });
  // Inside the open card. Play again re-derives the text rather than caching it,
  // so a score recorded since it opened is already in what you hear.
  document.addEventListener('click',function(e){
@@ -1695,20 +1831,38 @@ _PRACTICE_JS = r"""
    OPEN=null; stopSay(); render();
  });
  document.addEventListener('click',function(e){
+   var b=e.target.closest && e.target.closest('.pwmy'); if(!b)return;
+   playOwn(b.getAttribute('data-word'));
+ });
+ document.addEventListener('click',function(e){
+   var b=e.target.closest && e.target.closest('.pwcompare'); if(!b)return;
+   window.PW.compare(b.getAttribute('data-word'));
+ });
+ document.addEventListener('click',function(e){
+   if(e.target.closest && e.target.closest('#practice [data-say],.pwhow,.pwhowsay')){
+     stopOwn(); if(window.PracticeCompare) window.PracticeCompare.pause();
+   }
+ });
+ document.addEventListener('click',function(e){
    var b=e.target.closest && e.target.closest('.pwrec'); if(!b)return;
    var word=b.getAttribute('data-word'); var key='word:'+word.toLowerCase(); var status=document.getElementById('pw-status');
    if(b.__mr){ b.__mr.stop(); return; }
    if(!navigator.mediaDevices){ if(status)status.textContent='Recording not supported.'; return; }
+   stopOwn(); stopSay(); document.getElementById('pw-playback').hidden=true;
+   if(window.PracticeCompare) window.PracticeCompare.pause();
    navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){
      var mr=new MediaRecorder(s),ch=[]; b.__mr=mr; b.__t0=Date.now(); b.textContent='■ Stop'; b.classList.add('on');
      if(status)status.textContent='Recording… say "'+word+'", then tap Stop.';
      mr.ondataavailable=function(ev){ if(ev.data&&ev.data.size)ch.push(ev.data); };
      mr.onstop=function(){ s.getTracks().forEach(function(t){t.stop();}); b.__mr=null; b.textContent='● Rec'; b.classList.remove('on');
-       var blob=new Blob(ch,{type:'audio/webm'});
+       var blob=new Blob(ch,{type:mr.mimeType || (ch[0]&&ch[0].type) || 'audio/webm'});
        if(blob.size<1200 || (Date.now()-b.__t0)<500){ if(status)status.innerHTML='<span style="color:var(--warn)">Too short — hold Rec, say "'+word+'", then Stop.</span>'; return; }
        if(status)status.textContent='Scoring "'+word+'"…';
        var fd=new FormData(); fd.append('word',word); fd.append('audio',blob,'w.webm');
        fetch('/practice',{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(j){
+         if(COMPARE===word.toLowerCase() && window.PracticeCompare){
+           window.PracticeCompare.open(word); mountCompare();
+         }
          if(j.error){ if(status)status.textContent=j.error; return; }
          // belt and braces: Math.round(null) is 0, so an unscored attempt would
          // otherwise be logged as a genuine zero
@@ -1717,7 +1871,7 @@ _PRACTICE_JS = r"""
          var sc=Math.max(0,Math.min(100,Math.round(j.score)));
          window.SkillStore.logScore(key,sc,
            (j.phones||[]).map(function(o){ return [o.p,o.s]; }));
-         var msg='<b>'+word+'</b> → '+sc+'/100 logged';
+         var msg='<b>'+st().esc(word)+'</b> → '+sc+'/100 logged';
          // Which sound sank it. A three-phoneme word has nowhere to hide -- one
          // phoneme at 45 costs the whole word about 18 points -- and without this
          // the drill can only tell you the number was low again. A phoneme Azure
@@ -1734,14 +1888,24 @@ _PRACTICE_JS = r"""
          }
          // why the number is what it is, when Azure's own dictionary is at fault
          if(j.note) msg+="<div class='hint' style='margin-top:4px'>"+st().esc(j.note)+"</div>";
-         if(status)status.innerHTML=msg;
+         if(j.audio_warning) msg+="<div class='hint'>"+st().esc(j.audio_warning)+"</div>";
          render();
+         var currentStatus=document.getElementById('pw-status');
+         if(currentStatus)currentStatus.innerHTML=msg;
        }).catch(function(){ if(status)status.textContent='No server / offline.'; });
      };
      mr.start(200);
    }).catch(function(){ if(status)status.textContent='Mic permission denied.'; });
  });
  window.PW={
+   compare:function(word){
+     if(COMPARE===word.toLowerCase()){ closeCompare(); render(); return; }
+     if(!window.PracticeCompare) return;
+     stopOwn(); stopSay(); COMPARE=word.toLowerCase();
+     window.PracticeCompare.open(word); render();
+   },
+   closeCompare:function(){ closeCompare(); render(); },
+   closeOwn:function(){ stopOwn(); document.getElementById('pw-playback').hidden=true; },
    how:function(word){
      var lw=(''+word).toLowerCase();
      // Same button again closes it, and silences it -- otherwise the only way
@@ -1769,6 +1933,17 @@ _PRACTICE_JS = r"""
      render(); },
    sort:function(k){ if(SORT.key===k){ SORT.dir=SORT.dir==='asc'?'desc':'asc'; } else { SORT.key=k; SORT.dir=(k==='word')?'asc':'desc'; } render(); },
    toggleMask:function(){ st().set('pw_hidemastered', !st().get('pw_hidemastered',false)); render(); },
+   // Same chip again clears it, so the filter never needs a second control to
+   // undo it.
+   filterSound:function(p){
+     SNDF=(p && SNDF!==p)?p:null;
+     render();
+     var s=document.getElementById('pw-status');
+     if(!s) return;
+     s.innerHTML = SNDF
+       ? ('Drilling <b style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">'+st().esc(SNDF)+
+          '</b>. These are the words it is actually costing you \u2014 the same sound, in every mouth position you have evidence for.')
+       : 'Sound filter cleared.'; },
    setMaster:function(){
      // Read both boxes together: they are one rule, and saving them separately
      // makes a two-field edit re-render (and re-sort) halfway through.
@@ -1873,6 +2048,7 @@ _PHONE_TIPS = {
     "\u0259": ("the a in about", "The weak one. Keep it small and quick. The mistake is giving it a full clear vowel.", 1),
     "\u025c\u02d0": ("the ir in bird", "Tongue central, lips not rounded, and let the r colour the whole vowel.", 1),
     "\u025cr": ("the ir in bird", "Tongue central, lips not rounded, and let the r colour the whole vowel.", 1),
+    "\u025d": ("the ir in bird", "Tongue central, lips not rounded, and let the r colour the whole vowel.", 1),
     "\u025a": ("the er in teacher", "A weak r-coloured ending, short, never stressed.", 1),
     "\u0259r": ("the er in teacher", "A weak r-coloured ending, short, never stressed.", 1),
     "e\u026a": ("the ay in day", "It moves: start at e and glide up towards ee.", 0),
@@ -1907,7 +2083,15 @@ def _practice_panel(items):
             "<h1>Practice your blind spots</h1>"
             "<p class='sub'>Say each word, record it, get an instant Azure score — and every "
             "attempt is logged so you can watch each word improve. Add your own words too.</p>"
+            "<div id='pw-playback' class='card' hidden>"
+            "<div style='display:flex;align-items:center;gap:8px'>"
+            "<b id='pw-own-label' style='flex:1'></b>"
+            "<button class='btn small' onclick='PW.closeOwn()' aria-label='Close recording player'>✕</button></div>"
+            "<p id='pw-own-note' class='hint' role='status' aria-live='polite'></p>"
+            "<audio id='pw-own-audio' controls preload='none' style='width:100%%' hidden></audio></div>"
             "<div id='pw-body'></div></section>"
+            "<link rel='stylesheet' href='/static/practice_compare.css'>"
+            "<script src='/static/practice_compare.js'></script>"
             "<script>window.PRACTICE_WORDS=%s;window.PRACTICE_IPA=%s;"
             "window.PRACTICE_TIPS=%s;%s</script>"
             % (payload, ipa_payload, tips_payload, _PRACTICE_JS))
@@ -2450,8 +2634,52 @@ def dictation():
     clip = next((c for c in ec.load_listening_library() if c["id"] == cid), None)
     if not clip:
         return jsonify(error="unknown clip — re-run the importer and reload the page")
-    res = ec.dictation_check(clip["text"], typed)
+    # Transcription: a word you typed that was never said is wrong, not free.
+    res = ec.dictation_check(clip["text"], typed, strict=True)
     res["text"] = clip["text"]
+    return jsonify(res)
+
+
+@app.route("/dictation_word", methods=["POST"])
+def dictation_word():
+    """Grade a dictation attempt against one field of a review card.
+
+    Surrounding vocabulary arrives through the eyes — a photo caption, a line
+    of an essay — so that deck has only ever tested the half you already had.
+    The Review card can now play a part instead of printing it, and this is
+    what grades what you type back. Same aligner as the clip panel, because
+    transcribing a recording and transcribing a flashcard are the same
+    comparison: case and punctuation ignored, everything else strict.
+
+    `part` is the headword or the example sentence, which are two different
+    listening problems — a phrase in isolation, then the same words inside
+    connected speech — so they are scored as two attempts rather than one.
+
+    The reference is looked up in `lex_items` rather than read off the form,
+    so you are graded against the string the card is actually about instead of
+    whatever the page happened to be holding. That is not secrecy: the store is
+    hydrated into the page, so keeping the word off the screen until you have
+    typed it is a discipline the card keeps, not something the server enforces.
+    """
+    from flask import jsonify
+    wid = (request.form.get("id") or "").strip()
+    part = (request.form.get("part") or "").strip()
+    typed = (request.form.get("typed") or "").strip()
+    if part not in ("headword", "example"):
+        return jsonify(error="unknown part")
+    if not wid or not typed:
+        return jsonify(error="missing word id or text")
+    deck = load_progress().get("lex_items") or []
+    it = next((x for x in deck
+               if isinstance(x, dict) and x.get("id") == wid), None)
+    if it is None:
+        return jsonify(error="that word is no longer in the deck — reload the page")
+    ref = str(it.get(part) or "").strip()
+    if not ref:
+        return jsonify(error="this card has no %s to dictate" %
+                             ("example sentence" if part == "example" else "headword"))
+    res = ec.dictation_check(ref, typed, strict=True)
+    res["text"] = ref
     return jsonify(res)
 
 
@@ -2567,6 +2795,79 @@ def _remember_alias(word, alias):
         pass
 
 
+def _practice_audio_path(word):
+    """One private, replaceable clip per word; spelling never becomes a path."""
+    import hashlib
+    token = hashlib.sha256(word.strip().lower().encode("utf-8")).hexdigest()
+    return os.path.join(LIBRARY, "practice_audio", token + ".wav")
+
+
+def _save_practice_audio(word, source):
+    """Keep a playable WAV atomically, without discarding the previous good clip."""
+    import shutil
+    import tempfile
+    import wave
+    wav = ec._to_wav_16k_mono(source)
+    staging = None
+    try:
+        with wave.open(wav, "rb") as clip:
+            if clip.getnframes() == 0:
+                raise ValueError("No audio frames")
+        target = _practice_audio_path(word)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        # Stage on the same filesystem so replace is atomic even if /tmp isn't.
+        with tempfile.NamedTemporaryFile(dir=os.path.dirname(target), suffix=".tmp",
+                                         delete=False) as f:
+            staging = f.name
+        shutil.copyfile(wav, staging)
+        import hashlib
+        with open(staging, "rb") as saved:
+            fingerprint = hashlib.sha256(saved.read()).hexdigest()
+        os.replace(staging, target)
+        return fingerprint
+    finally:
+        for path in (wav, staging):
+            if path and os.path.exists(path):
+                os.remove(path)
+
+
+@app.route("/practice_audio")
+def practice_audio():
+    """Replay the latest word attempt. Protected by the normal login gate."""
+    from flask import jsonify, send_file
+    word = (request.args.get("word") or "").strip()
+    if not word:
+        return jsonify(error="missing word"), 400
+    path = _practice_audio_path(word)
+    if not os.path.isfile(path):
+        return jsonify(error="No saved recording for this word yet."), 404
+    response = send_file(path, mimetype="audio/wav", conditional=True)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@app.route("/practice_reference")
+def practice_reference():
+    """An actual Microsoft reference; analysis must never use a silent fallback."""
+    from flask import Response, jsonify
+    word = (request.args.get("word") or "").strip()
+    if not word or len(word) > 200:
+        return jsonify(error="Enter a word or short phrase (up to 200 characters)."), 400
+    voice = str(load_config().get("tts_voice", ec.DEFAULT_TTS_VOICE) or "")
+    if not voice or not ec.tts_voice_ok(voice):
+        voice = ec.DEFAULT_TTS_VOICE
+    try:
+        # Matches SkillStore.speak(word, 0.95), the word's normal Listen button.
+        data = ec.azure_tts(word, voice, -5, library=LIBRARY)
+    except Exception:
+        return jsonify(error="Microsoft reference unavailable. Check your Azure speech "
+                             "settings and connection, then retry."), 503
+    return Response(data, mimetype="audio/mpeg", headers={
+        "Cache-Control": "private, no-store",
+        "X-Speech-Voice": voice,
+    })
+
+
 @app.route("/practice", methods=["POST"])
 def practice():
     """Score a short re-recording of a single word against itself (Azure)."""
@@ -2586,7 +2887,7 @@ def practice():
     # alone is enough to score with and this is the only gate in front of it.
     if not ec.azure_accounts():
         return jsonify(error="No Azure key set — run an analysis once to save it.")
-    tmp = os.path.join(tempfile.gettempdir(), "practice_" + uuid.uuid4().hex[:6] + ".webm")
+    tmp = os.path.join(tempfile.gettempdir(), "practice_" + uuid.uuid4().hex + ".webm")
     f.save(tmp)
     if os.path.getsize(tmp) < 1200:
         try:
@@ -2596,6 +2897,15 @@ def practice():
         return jsonify(error="The recording was empty or too short — hold the button, "
                              "say the word clearly, then Stop.")
     try:
+        # Keep the actual attempt even if Azure refuses to score it. A failed
+        # save must not prevent scoring or replace the previous playable clip.
+        audio_warning = ""
+        audio_digest = None
+        try:
+            audio_digest = _save_practice_audio(word, tmp)
+        except Exception:
+            audio_warning = "Your recording could not be saved for playback. Try recording again."
+
         def assess(ref):
             # Single-word drill: prosody/fluency are meaningless for one word and
             # only drag the number down, so skip prosody and grade on Accuracy —
@@ -2672,8 +2982,15 @@ def practice():
         pho, pac = w0.get("phones") or [], w0.get("pacc") or []
         breakdown = ([{"p": ec.phone_ipa(p), "s": s} for p, s in zip(pho, pac)]
                      if len(pho) == len(pac) else [])
+        if audio_digest:
+            try:
+                from practice_comparison import cache_assessment
+                cache_assessment(LIBRARY, word, alias or word, audio_digest, az, note)
+            except Exception:
+                pass  # Scoring and saved audio remain available if caching fails.
         return jsonify(score=score, accuracy=acc, pron=az.get("pron_score"),
                        note=note, alias=alias or "", phones=breakdown,
+                       audio_warning=audio_warning,
                        words=[{"w": w["word"], "a": w["accuracy"], "e": w["error"]}
                               for w in az.get("words", [])])
     except Exception as e:
@@ -2688,6 +3005,42 @@ def practice():
             os.remove(tmp)
         except Exception:
             pass
+
+
+@app.route("/practice_compare", methods=["POST"])
+def practice_compare():
+    """Locate sounds in the exact two clips the browser has decoded."""
+    from flask import jsonify
+    from practice_comparison import analyze_pair, digest
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify(error="Choose a word and a Microsoft reference voice."), 400
+    word = str(payload.get("word") or "").strip()
+    voice = str(payload.get("voice") or "")
+    if not word or len(word) > 200 or not voice or not ec.tts_voice_ok(voice):
+        return jsonify(error="Choose a word and a Microsoft reference voice."), 400
+    try:
+        with open(_practice_audio_path(word), "rb") as f:
+            own = f.read()
+    except OSError:
+        return jsonify(error="No saved recording yet. Record the word, then retry."), 404
+    try:
+        standard = ec.azure_tts(word, voice, -5, library=LIBRARY)
+        if (payload.get("own_sha256") != digest(own)
+                or payload.get("reference_sha256") != digest(standard)):
+            return jsonify(error="The recording or reference changed. Click Retry to load the latest audio."), 409
+        result = analyze_pair(LIBRARY, word, _alias_for(word) or word, own, standard)
+        result["target_warning"] = (
+            "Azure used a dictionary correction for this word. Check the IPA targets before comparing."
+            if _alias_for(word) else "")
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+    except ValueError as e:
+        return jsonify(error=str(e)), 422
+    except Exception:
+        return jsonify(error="Sound-by-sound analysis unavailable. Check Azure speech settings and retry. "
+                             "The audio charts are still available."), 503
 
 
 @app.route("/vocab_photo", methods=["POST"])

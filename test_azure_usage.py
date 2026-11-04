@@ -14,6 +14,8 @@ import os
 import shutil
 import sys
 import tempfile
+from datetime import datetime
+from unittest.mock import patch
 
 import english_coach as ec
 
@@ -59,8 +61,11 @@ check("recordings Azure never saw are excluded",
       ec.azure_usage_summary(lib2, month="2026-08")["seconds"], 300.0)
 
 # -- logging: every caller is counted, and kept apart -----------------------
-ec.log_azure_usage(120, kind="practice", library=lib)
-ec.log_azure_usage(45, kind="backfill", library=lib)
+# Keep new calls in the fixture's billing month regardless of the run date.
+with patch.object(ec, "datetime") as clock:
+    clock.now.return_value = datetime.fromisoformat(AUG)
+    ec.log_azure_usage(120, kind="practice", library=lib)
+    ec.log_azure_usage(45, kind="backfill", library=lib)
 s = ec.azure_usage_summary(lib, allowance_hours=5, month="2026-08")
 check("a logged call adds to the total", s["seconds"], 1065.0)
 check("calls are broken down by what spent them",

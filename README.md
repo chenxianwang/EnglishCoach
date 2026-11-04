@@ -258,6 +258,37 @@ photo ──────> vision LLM (Kimi, falling back to Claude) ─┬─> c
 | `daily_phrases.json` | high-frequency everyday phrases |
 | `Practice scripts/` | minimal-pair story texts for passage practice |
 
+## Compare your recording with Microsoft speech
+
+In **Practice single word**, click **▥ Compare** beside **My sound** to expand
+waveforms and spectrograms for your latest saved attempt and a Microsoft voice.
+Both charts use the same time scale. Click a chart to seek, or use the audio
+players to listen. Toggle **Hide quiet edges in charts** to inspect the full
+recordings. Each clip's amplitude and spectral brightness are normalized, so
+use the shapes and timing as clues rather than as a pronunciation score.
+
+The reference uses the Microsoft voice selected in Settings at the same speed
+as Listen. If Settings uses the system voice, comparison uses Microsoft Ava.
+Microsoft synthesis must succeed; the comparison reports an error instead of
+substituting another provider. The signal analysis runs locally in your browser.
+The expanded panel also locates each sound using Azure, with accuracy, duration,
+relative level, replay buttons, slower playback, and highlighted sound boundaries.
+Duration flags account for your overall speaking pace. Relative level is
+normalized within each word, so a quieter microphone alone does not create a
+weak-sound flag. Possible extra voiced sections are listening clues, not proof
+of an inserted vowel; expected-sound alignment cannot confirm every added or
+missing phoneme. Accuracy remains Azure's en-US assessment rather than a direct
+similarity score against the selected voice.
+
+Sound-boundary assessment runs once per new clip, with results cached against
+the audio bytes. New practice assessments are reused, and the Microsoft
+reference's boundaries are reused across attempts. Retrying unchanged audio
+does not repeat successful Azure assessments. Acoustic measurements and chart
+rendering run in the browser; Azure supplies the sound boundaries and accuracy.
+
+Older attempts may have scores without saved audio; record the word again to
+compare it. A new recording refreshes an open comparison automatically.
+
 ## When is a word "done"?
 
 A word counts as **mastered** when its **last N attempts all scored X or
