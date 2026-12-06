@@ -3677,7 +3677,8 @@ _DASHBOARD_JS = """
     var raw=(btn.getAttribute('data-words')||'').trim();
     var S=window.SkillStore;
     if(!raw || !S){ return; }
-    var words=raw.split(/\\s+/).filter(Boolean);
+    var words=raw.split(/\\s+/).filter(S.practiceAllowed);
+    if(!words.length){ btn.textContent='No eligible practice words'; return; }
     var added=0;
     // update() re-reads the server first, so this can't clobber words added
     // from another tab or device since this page loaded
@@ -4145,6 +4146,9 @@ def _sound_panel():
             % (len(data), payload, _SOUND_JS))
 
 
+PRACTICE_EXCLUDED_WORDS = ("ballon", "ballons")
+
+
 _SKILLS_UTIL_JS = r"""
 <script>
 // How many rows a long list shows at once. Four panels page their tables — the
@@ -4218,6 +4222,9 @@ window.SkillStore=(function(){
        document.body.insertBefore(b, document.body.firstChild);
      }catch(_){}
    });
+ }
+ function practiceAllowed(word){
+   return __PRACTICE_EXCLUDED__.indexOf(String(word).trim().toLowerCase())<0;
  }
  function get(k,d){ var v=CACHE&&CACHE[k]; return (v===undefined||v===null)?d:v; }
  // Keys written but not yet acknowledged by the server. update() re-reads the
@@ -4393,7 +4400,7 @@ window.SkillStore=(function(){
  // warm up the voice list so the first Play isn't silent
  try{ window.speechSynthesis && window.speechSynthesis.getVoices();
    if(window.speechSynthesis) window.speechSynthesis.onvoiceschanged=function(){window.speechSynthesis.getVoices();}; }catch(_){}
- return {get:get,set:set,update:update,today:today,addDays:addDays,esc:esc,uid:uid,schedule:schedule,speak:speak,stopSpeak:stopSpeak,norm:norm,logScore:logScore,logTime:logTime,scores:scores,spark:spark,logHeardErrors:logHeardErrors};
+ return {get:get,set:set,update:update,practiceAllowed:practiceAllowed,today:today,addDays:addDays,esc:esc,uid:uid,schedule:schedule,speak:speak,stopSpeak:stopSpeak,norm:norm,logScore:logScore,logTime:logTime,scores:scores,spark:spark,logHeardErrors:logHeardErrors};
 })();
 // generic TTS play via data-say (shared across skill panels)
 document.addEventListener('click',function(e){
@@ -4402,7 +4409,7 @@ document.addEventListener('click',function(e){
  var old=b.innerHTML; b.innerHTML='🔊 …'; setTimeout(function(){b.innerHTML=old;},600);
 });
 </script>
-"""
+""".replace("__PRACTICE_EXCLUDED__", json.dumps(PRACTICE_EXCLUDED_WORDS))
 
 _GRADE_BTNS = ("<div class='ssgrades'>Recall: "
                "<button class='btn small' style='background:#ff6b6b;color:#08222b' data-g='0'>Again</button>"
@@ -5180,9 +5187,11 @@ _VOCAB_JS = (r"""
          :"<div style='height:8px'></div>");
  }
 
- function review(){ if(!items().length){body().innerHTML="<div class='card'>No words yet. Hit Capture to add your first.</div>";return;}
+ function review(){
+   var chart=window.dictationProgressHtml('dictw:','Review prompts checked');
+   if(!items().length){body().innerHTML="<div class='card'>No words yet. Hit Capture to add your first.</div>"+chart;return;}
    var control=reviewProgressHtml()+retiredControl(), d=due();
-   if(!d.length){body().innerHTML=control+"<div class='card'>&#127881; All caught up &#8212; nothing due to review.</div>";return;}
+   if(!d.length){body().innerHTML=control+"<div class='card'>&#127881; All caught up &#8212; nothing due to review.</div>"+chart;return;}
    var it=d[0]; rvd(it);
    var on=dictOn(), ex=(it.example||'').trim();
    // A retired step is simply not asked. `force` is the one-card override
@@ -5235,7 +5244,7 @@ _VOCAB_JS = (r"""
        "<p>"+S.esc(it.definition)+"</p>"+sent+
        (sayable?("<button class='btn small' data-say=\""+S.esc(sayable)+
                  "\">&#128266;</button>"):"")+
-       __GRADE__+"</div></div>";
+       __GRADE__+"</div></div>"+chart;
    body().querySelectorAll('.ssgrades .btn').forEach(function(b){b.addEventListener('click',function(){
      var g=parseInt(b.getAttribute('data-g'),10); it.srs=S.schedule(it.srs,g);
      var a=items(); for(var i=0;i<a.length;i++) if(a[i].id===it.id)a[i]=it; save(a); render(); });});
@@ -5380,7 +5389,7 @@ _VOCAB_JS = (r"""
  function pwSet(){
    var h=(S.get('pw_hidden',[])||[]).map(function(x){ return (''+x).toLowerCase(); });
    var out={};
-   function add(w){ w=(''+w).trim().toLowerCase(); if(w&&h.indexOf(w)<0) out[w]=1; }
+   function add(w){ w=(''+w).trim().toLowerCase(); if(w&&S.practiceAllowed(w)&&h.indexOf(w)<0) out[w]=1; }
    (window.PRACTICE_WORDS||[]).forEach(add);
    (S.get('pw_custom',[])||[]).forEach(add);
    var sc=S.get('ec_scores',{})||{};
@@ -5862,6 +5871,7 @@ _VOCAB_JS = (r"""
    // Send a word or a phrase over to Practice single word, from the All tab.
    toPractice:function(hw){
      if(!hw) return;
+     if(!S.practiceAllowed(hw)){ alert('This word is excluded from practice.'); return; }
      // Already in the table: the button is the way back to it, not a second add.
      if(pwSet()[hw.toLowerCase()]){ VX.goPractice(); return; }
      pwAdd(hw);
@@ -5876,6 +5886,7 @@ _VOCAB_JS = (r"""
    // line in the bar says which word, since the row may be a screen away.
    gapPractice:function(hw){
      if(!hw) return;
+     if(!S.practiceAllowed(hw)){ alert('This word is excluded from practice.'); return; }
      if(pwSet()[hw.toLowerCase()]){ VX.goPractice(); return; }
      pwAdd(hw);
      GAP.msg='Added “'+hw+'” — tap 🎯 again to go there.';
@@ -6046,10 +6057,16 @@ _GRAMMAR_JS = r"""
            "' stroke='#24404c'/><text x='"+(L-8)+"' y='"+(y(v)+4).toFixed(1)+
            "' fill='#9aa3bf' font-size='11' text-anchor='end'>"+
            cfg.ylab(Math.round(v*100)/100)+"</text>";
-   weeks.forEach(function(w){
+   // Space full date ranges in SVG units so the gap scales with the text.
+   // Keep both endpoints visible even when there are too many weeks to label.
+   var lastWeek=weeks.length-1;
+   var weekStride=Math.max(1, Math.ceil(lastWeek*96/iw));
+   var tickIntervals=Math.floor(lastWeek/weekStride);
+   for(var tick=0; tick<=tickIntervals; tick++){
+     var w=weeks[tickIntervals ? Math.round(tick*lastWeek/tickIntervals) : 0];
      grid+="<text x='"+x(w).toFixed(1)+"' y='"+(H-16)+"' fill='#9aa3bf' font-size='11' "+
            "text-anchor='middle'>"+bmon(w)+"</text>";
-   });
+   }
 
    var body='', legend='', ends=[];
    lines.forEach(function(s){
@@ -8099,12 +8116,107 @@ def word_ipa(word):
     return ("/" + out + "/") if out else ""
 
 
+_DICTATION_PROGRESS_JS = r"""
+window.dictationProgressHtml = function(prefix, countLabel){
+ var history=window.SkillStore.get('ec_scores',{}), days=Object.create(null);
+ var dayMs=86400000;
+ Object.keys(history).forEach(function(key){
+   if(!key.startsWith(prefix) || !Array.isArray(history[key])) return;
+   history[key].forEach(function(entry){
+     if(!entry || !Number.isFinite(entry.s) || entry.s<0 || entry.s>100 ||
+        typeof entry.d!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.d)) return;
+     var time=Date.parse(entry.d+'T00:00:00Z');
+     if(!Number.isFinite(time) || new Date(time).toISOString().slice(0,10)!==entry.d) return;
+     var day=days[entry.d] || (days[entry.d]={time:time, items:new Set(), attempts:0, sum:0});
+     day.items.add(key); day.attempts++; day.sum+=entry.s;
+   });
+ });
+ var dates=Object.keys(days).sort();
+ var card="<section class='card'><h2 style='margin-top:0'>Dictation progress</h2>";
+ if(!dates.length) return card+"<p class='hint'>Check an answer to start tracking daily progress.</p></section>";
+
+ var width=720, height=226, left=42, right=672, top=16, bottom=193;
+ var start=days[dates[0]].time, end=days[dates[dates.length-1]].time;
+ var dayCount=(end-start)/dayMs+1, step=(right-left)/dayCount;
+ var x=function(time){ return left+((time-start)/dayMs+.5)*step; };
+ var y=function(fraction){ return bottom-(bottom-top)*fraction; };
+ var peak=1, lowestAccuracy=100, highestAccuracy=0;
+ dates.forEach(function(date){
+   var day=days[date];
+   day.mean=day.sum/day.attempts;
+   peak=Math.max(peak,day.items.size);
+   lowestAccuracy=Math.min(lowestAccuracy,day.mean);
+   highestAccuracy=Math.max(highestAccuracy,day.mean);
+ });
+ var countStep=Math.ceil(peak/4), countMax=countStep*4;
+ // Fit all daily averages with a little room at each end. Keep four equal
+ // intervals on both axes so the count and accuracy ticks share gridlines.
+ var accuracyMin, accuracyMax;
+ var paddedLow=Math.max(0,lowestAccuracy-.5), paddedHigh=Math.min(100,highestAccuracy+.5);
+ var accuracyStep=[1,2,2.5,5,10,15,20,25].find(function(tickStep){
+   var span=tickStep*4;
+   accuracyMin=Math.min(Math.floor(paddedLow/tickStep)*tickStep,100-span);
+   accuracyMax=accuracyMin+span;
+   return accuracyMax>=paddedHigh;
+ });
+ var barWidth=Math.min(step*.72,24);
+ var grid='', bars='', points=[], dots='', hitAreas='';
+ function label(value, xx, yy, anchor, color){
+   return "<text x='"+xx+"' y='"+yy+"' text-anchor='"+anchor+"' fill='"+color+"'>"+value+"</text>";
+ }
+ for(var i=0;i<=4;i++){
+   var yy=y(i/4);
+   grid+="<line x1='"+left+"' x2='"+right+"' y1='"+yy+"' y2='"+yy+"' stroke='var(--line)'/>"+
+     label(i*countStep,left-8,yy+4,'end','var(--accent)')+
+     label((accuracyMin+i*accuracyStep)+'%',right+8,yy+4,'start','var(--good)');
+ }
+ // Calendar spacing preserves gaps between sessions. Limit labels by the
+ // space available, including room to center the first and last dates.
+ var tickIntervals=Math.min(dayCount-1,5);
+ for(var tick=0;tick<=tickIntervals;tick++){
+   var offset=tickIntervals?Math.round(tick*(dayCount-1)/tickIntervals):0;
+   var time=start+offset*dayMs;
+   grid+=label(new Date(time).toISOString().slice(0,10),x(time),bottom+21,'middle','currentColor');
+ }
+ dates.forEach(function(date){
+   var d=days[date], xx=x(d.time), count=d.items.size, mean=d.mean;
+   var barY=y(count/countMax), dotY=y((mean-accuracyMin)/(accuracyMax-accuracyMin));
+   bars+="<rect x='"+(xx-barWidth/2)+"' y='"+barY+"' width='"+barWidth+
+     "' height='"+(bottom-barY)+"' fill='var(--accent)' opacity='.5'/>";
+   points.push(xx+','+dotY);
+   dots+="<circle cx='"+xx+"' cy='"+dotY+"' r='2.5' fill='var(--good)'/>";
+   hitAreas+="<rect x='"+(xx-step/2)+"' y='"+(top-5)+"' width='"+step+"' height='"+(bottom-top+5)+
+     "' fill='transparent'><title>"+date+" · "+countLabel+" "+count+" · "+d.attempts+
+     " scored attempts · Average accuracy "+mean.toFixed(1)+"%</title></rect>";
+ });
+ var latest=dates[dates.length-1], last=days[latest];
+ return card+"<p class='hint' style='margin:0 0 8px'>Latest practice on "+latest+" · "+
+   last.items.size+" "+countLabel.toLowerCase()+" · "+last.mean.toFixed(1)+"% average accuracy</p>"+
+   "<div class='hint' style='display:flex;gap:16px;flex-wrap:wrap'>"+
+   "<span style='color:var(--accent)'>■ "+countLabel+" (left)</span>"+
+   "<span style='color:var(--good)'>● Average accuracy (right)</span></div>"+
+   "<div style='overflow-x:auto;max-width:900px'><svg role='img' aria-label='Daily "+countLabel.toLowerCase()+
+   " and average dictation accuracy from "+dates[0]+" to "+latest+". Accuracy axis: "+
+   accuracyMin+"% to "+accuracyMax+"%' viewBox='0 0 "+width+" "+height+
+   "' style='display:block;width:100%;min-width:480px;font-size:11px' class='hint'>"+grid+bars+
+   "<polyline points='"+points.join(' ')+"' fill='none' stroke='var(--good)' stroke-width='1.8'/>"+
+   dots+hitAreas+"</svg></div><p class='hint' style='margin:0'>Each clip or prompt counts once per day. "+
+   "Accuracy averages all checked attempts for that day.</p></section>";
+};
+"""
+
+
 _DICTATION_JS = r"""
 (function(){
  var S=window.SkillStore;
  var ST={cur:null, rate:1, revealed:false, checked:false};
+ var checking=false;
  function clips(){ return window.LISTEN_CLIPS||[]; }
  function body(){ return document.getElementById('dict-body'); }
+ function renderProgress(){
+   var el=document.getElementById('dict-progress');
+   if(el) el.innerHTML=window.dictationProgressHtml('dict:','Clips checked');
+ }
  function srs(){ return S.get('dict_srs',{}); }
  // --- the daily review cap -------------------------------------------------
  // SM-2 hands back roughly 1.5 reviews per day for every card you add (1 +
@@ -8245,7 +8357,8 @@ _DICTATION_JS = r"""
    var box="<div class='card'>"+
      "<textarea id='dict-input' rows='3' style='width:100%' placeholder='type what you hear…' "+
      (ST.checked?'disabled':'')+"></textarea>"+
-     "<div class='hwctl'><button class='btn' id='dict-check'>Check</button>"+
+     "<div class='hwctl'><button class='btn' id='dict-check'"+
+     (checking||ST.checked?' disabled':'')+">Check</button>"+
      "<button class='btn small' id='dict-reveal'>"+(ST.revealed?'Hide':'Show')+" transcript</button>"+
      "<span style='flex:1'></span>"+
      "<button class='btn small' id='dict-skip' title='Leave this sentence unanswered "+
@@ -8502,25 +8615,35 @@ _DICTATION_JS = r"""
  });
 
  function check(){
-   var c=ST.cur; if(!c) return;
+   var c=ST.cur, button=document.getElementById('dict-check');
+   if(!c || ST.checked || checking || !button) return;
    var ta=document.getElementById('dict-input'); if(!ta) return;
    var typed=(ta.value||'').trim();
    var msg=document.getElementById('dict-msg');
    if(!typed){ if(msg) msg.textContent='Type what you heard first.'; return; }
+   checking=true; button.disabled=true;
    if(msg) msg.textContent='Checking…';
    var fd=new FormData(); fd.append('id',c.id); fd.append('typed',typed);
    fetch('/dictation',{method:'POST',body:fd}).then(function(r){return r.json();})
     .then(function(res){
       if(res.error){ if(msg) msg.textContent=res.error; return; }
-      if(msg) msg.textContent='';
-      ST.checked=true; ST.revealed=true;
       S.logScore('dict:'+c.id, res.score);
       recordErrors(res, c);
+      renderProgress();
+      if(ST.cur!==c) return;
+      ta=document.getElementById('dict-input');
+      msg=document.getElementById('dict-msg');
+      if(msg) msg.textContent='';
+      ST.checked=true; ST.revealed=true;
       var out=document.getElementById('dict-result');
       if(out) out.innerHTML=renderDiff(res, c);
-      ta.disabled=true;
+      if(ta) ta.disabled=true;
     }).catch(function(){
       if(msg) msg.textContent='No server — dictation checking needs the app running.';
+    }).finally(function(){
+      checking=false;
+      var currentButton=document.getElementById('dict-check');
+      if(currentButton) currentButton.disabled=ST.checked;
     });
  }
 
@@ -8543,7 +8666,7 @@ _DICTATION_JS = r"""
    ST.cur=pick(); ST.revealed=false; ST.checked=false; render();
  }
 
- window.addEventListener('load', function(){ if(document.getElementById('dict-body')) render(); });
+ window.addEventListener('load', function(){ if(body()){ render(); renderProgress(); } });
 })();
 """
 
@@ -8718,7 +8841,7 @@ _LISTENLOG_JS = r"""
      // belong in the practice queue either
      var sk=skipped();
      var words=rows().filter(function(x){
-       return x.n>1 && !sk[x.word.toLowerCase()]; }).map(function(x){return x.word;});
+       return x.n>1 && !sk[x.word.toLowerCase()] && S.practiceAllowed(x.word); }).map(function(x){return x.word;});
      if(!words.length){ alert('Nothing unskipped has been missed more than once yet.'); return; }
      var added=0;
      S.update('pw_custom',[],function(cur){ cur=(cur||[]).slice(); var have={};
@@ -8768,7 +8891,7 @@ def _dictation_panel(hidden=True):
     meta = json.dumps(load_listening_meta(), ensure_ascii=False).replace("</", "<\\/")
     return ("<section id='dictation' class='tabpanel%s'>"
             "<h1>Listening — dictation</h1>"
-            "<p class='sub'>%s</p><div id='dict-body'></div></section>"
+            "<p class='sub'>%s</p><div id='dict-body'></div><div id='dict-progress'></div></section>"
             "<script>window.LISTEN_CLIPS=%s;window.LISTEN_META=%s;\n%s</script>"
             % (" hidden" if hidden else "", sub, payload, meta, _DICTATION_JS))
 
@@ -11686,7 +11809,7 @@ def _retro_panel(hidden=True):
 
 
 def _skill_panels(items):
-    return (_SKILLS_UTIL_JS + _vocab_panel()
+    return (_SKILLS_UTIL_JS + ("<script>%s</script>" % _DICTATION_PROGRESS_JS) + _vocab_panel()
             + _photo_desc_panel()
             # directly after it: the shelf it reads from is a tab of that panel
             + _extra_vocab_panel()

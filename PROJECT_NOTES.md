@@ -233,9 +233,24 @@ persisted via the same server-side progress store, key
 
 - **Grammar analysis** → **DeepSeek** by default (cheaper, reachable from China).
   Model `deepseek-v4-flash`, thinking OFF, JSON mode ON. Anthropic optional.
-  The prompt returns a strict-JSON schema: `level_estimate, overall_summary,
-  top_fixes[], blind_spots[], grammar[], word_choice[], pronunciation_patterns[],
-  polished`. DeepSeek often emits slightly invalid JSON, so `_extract_json` has a
+  The prompt returns a strict-JSON schema: `fix_count_reason, overall_summary,
+  old_habits[], top_fixes[], blind_spots[], pronunciation_patterns[], grammar[],
+  word_choice[], polished`. Field ORDER matters — `fix_count_reason` is a
+  commit-before-you-list lever that has to be generated before `top_fixes`, and
+  reordering the schema in the prompt silently disarms it.
+  `level_estimate` was removed 2026-09-04: it returned the identical string on
+  106 of 109 recordings, so it was a label, not a measurement. Old
+  `.result.json` files still carry it and are simply ignored.
+  `pronunciation_patterns` is now restricted to *visible mis-transcriptions*
+  only. The prompt used to hand the model a list of Mandarin-L1 sounds; across
+  109 recordings that produced 134 claims whose top five (θ, dark /l/, /v/,
+  final consonants, initial /r/) all sit at or barely above his measured
+  baseline, while his three genuinely worst sounds (/ɜr/ 10.1%, non-initial /r/
+  9.9%, iː 7.8%) were claimed zero times. The list *was* the bug — it primed the
+  stereotype the next sentence forbade. Those words also feed the one-click
+  "add to Practice" button, so the guesses were seeding the drill list. Don't
+  reintroduce a phonetic list here; Azure measures phonemes exactly.
+  DeepSeek often emits slightly invalid JSON, so `_extract_json` has a
   robust repair chain (comma fixes, inner-quote re-escaping that looks *past* a
   comma to disambiguate, `strict=False` for control chars) + a model-repairs-its-
   own-JSON fallback. Don't remove these — they were hard-won. Kimi's vision

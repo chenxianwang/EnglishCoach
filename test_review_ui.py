@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 
-from english_coach import _VOCAB_JS
+from english_coach import _DICTATION_PROGRESS_JS, _VOCAB_JS
 
 
 CHECKS = r"""
@@ -47,7 +47,7 @@ function fixture(deck, retired = [], dict = true) {
         addEventListener:(type,fn)=>{inputs[id][type]=fn;}});
     }
   };
-  const store = {get:(k,d)=>data[k]===undefined?d:data[k],set:(k,v)=>data[k]=v,
+  const store = {get:(k,d)=>k==='ec_scores'?histories:data[k]===undefined?d:data[k],set:(k,v)=>data[k]=v,
     today:()=> '2026-10-12',scores:k=>histories[k]||[],
     esc:s=>String(s||''),speak:text=>plays.push(text),
     schedule:()=>({due:'2026-10-13'}),
@@ -62,7 +62,7 @@ function fixture(deck, retired = [], dict = true) {
   vm.runInNewContext(source, context);
   function review(){context.vxMode({getAttribute:()=> 'review',classList:{add(){}}});}
   review();
-  return {ui:context.VX,el,plays,data,histories,review,
+  return {ui:context.VX,el,plays,data,histories,review,chart:context.dictationProgressHtml,
     enter(id) {
       let e={key:'Enter',target:{},preventDefault(){this.defaultPrevented=true;}};
       if(typeof id==='string') {e.target=doc.getElementById(id);e.target.keydown(e);}
@@ -174,7 +174,39 @@ async function main() {
   check('Showing retired content does not alter progress',progressRow(f,2)[4],'1');
   f.ui.dToggle();
   check('Progress remains available with dictation off',f.el.innerHTML.includes('Practice progress'),true);
+  check('Review chart stays visible with dictation off',f.el.innerHTML.includes('Dictation progress'),true);
+  f.histories['dictw:ret:head'].push({d:'2026-10-11',s:10});
+  f.histories['dictw:other:ex']=[{d:'2026-10-11',s:40},{d:'2026-02-30',s:100}];
+  f.histories['dict:clip']=[{d:'2026-10-12',s:0}];
+  f.review();
+  check('Chart counts distinct prompts and averages all checks on the date',
+    f.el.innerHTML.includes('2026-10-11 · Review prompts checked 2 · 3 scored attempts · Average accuracy 50.0%'),true);
+  check('Chart keeps clip scores out of vocabulary history',
+    f.el.innerHTML.includes('Latest practice on 2026-10-12'),false);
+  const accuracyTicks = html => [...html.matchAll(/fill='var\(--good\)'>([\d.]+)%<\/text>/g)]
+    .map(tick => Number(tick[1]));
   f=fixture([card('a')],[],false);
+  f.histories['dictw:a:head']=[{d:'2026-10-10',s:90},{d:'2026-10-11',s:95}];
+  f.review();
+  check('Review uses tighter accuracy ticks around the daily values',
+    accuracyTicks(f.el.innerHTML),[88,90,92,94,96]);
+  f.histories['dict:clip']=[{d:'2026-10-10',s:90},{d:'2026-10-11',s:95}];
+  const chartHtml=f.chart('dict:','Clips checked');
+  check('Listening uses the same tight accuracy scale',accuracyTicks(chartHtml),[88,90,92,94,96]);
+  const dotYs=[...chartHtml.matchAll(/<circle cx='[^']+' cy='([^']+)'/g)].map(dot=>Number(dot[1]));
+  check('Accuracy dots use the tighter scale',dotYs,[148.75,38.125]);
+  check('Count ticks still start at zero',
+    [...chartHtml.matchAll(/fill='var\(--accent\)'>(\d+)<\/text>/g)].map(tick=>Number(tick[1])),
+    [0,1,2,3,4]);
+  f.histories['dict:clip']=[{d:'2026-10-10',s:100}];
+  check('A flat perfect score still has a bounded scale',
+    accuracyTicks(f.chart('dict:','Clips checked')),[96,97,98,99,100]);
+  f.histories['dict:clip'].push({d:'2026-10-11',s:0});
+  check('Wide histories keep both endpoints visible',
+    accuracyTicks(f.chart('dict:','Clips checked')),[0,25,50,75,100]);
+  f=fixture([card('a')],[],false);
+  check('Chart explains how to start with an empty history',
+    f.el.innerHTML.includes('Check an answer to start tracking daily progress.'),true);
   f.enter({closest(selector){return selector.split(', ').includes('summary')?this:null;}});
   check('Enter on progress summary does not reveal meaning',f.el.innerHTML.includes("id='vx-show-meaning'"),true);
   f.el.ontoggle({target:{id:'vx-progress',open:false}});f.review();
@@ -191,6 +223,6 @@ if __name__ == "__main__":
         print("Node.js is required for the review UI checks.")
         sys.exit(1)
     result = subprocess.run(
-        [node, "-e", "const source=" + json.dumps(_VOCAB_JS) + ";\n" + CHECKS]
+        [node, "-e", "const source=" + json.dumps(_DICTATION_PROGRESS_JS + _VOCAB_JS) + ";\n" + CHECKS]
     )
     sys.exit(result.returncode)

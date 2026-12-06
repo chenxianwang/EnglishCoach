@@ -1461,7 +1461,7 @@ _PRACTICE_JS = r"""
    return out; }
  function words(){ var h=hidden().map(function(x){return (''+x).toLowerCase();}),seen={},out=[];
    base().concat(custom()).concat(practised()).forEach(function(w){ w=(''+w).trim(); var lw=w.toLowerCase();
-     if(w&&!seen[lw]&&h.indexOf(lw)<0){seen[lw]=1;out.push(w);} }); return out; }
+     if(w&&st().practiceAllowed(lw)&&!seen[lw]&&h.indexOf(lw)<0){seen[lw]=1;out.push(w);} }); return out; }
  function body(){ return document.getElementById('pw-body'); }
  // The last ten attempts, in 88px. It was fourteen in 120, which is a longer
  // memory than the table is asked for -- what you want off a sparkline is the
@@ -1916,6 +1916,11 @@ _PRACTICE_JS = r"""
    },
    add:function(){ var i=document.getElementById('pw-new'); var v=(i.value||'').trim(); if(!v)return;
      var lw=v.toLowerCase();
+     if(!st().practiceAllowed(lw)){
+       var status=document.getElementById('pw-status');
+       if(status) status.textContent='This word is excluded from practice.';
+       i.focus(); i.select(); return;
+     }
      if(words().some(function(x){return x.toLowerCase()===lw;})){
        var s=document.getElementById('pw-status'); if(s) s.innerHTML="⚠️ <b>"+st().esc(v)+"</b> is already in your list.";
        var inp=document.getElementById('pw-new'); if(inp){inp.focus(); inp.select();} return; }
@@ -2069,9 +2074,9 @@ def _practice_panel(items):
         az = d.get("azure") or {}
         for w in az.get("words", []):
             if w.get("error") == "Mispronunciation":
-                tok = (w.get("word", "") or "").strip(".,!?;:")
-                if tok:
-                    words[tok.lower()] += 1
+                tok = (w.get("word", "") or "").strip().strip(".,!?;:").lower()
+                if tok and tok not in ec.PRACTICE_EXCLUDED_WORDS:
+                    words[tok] += 1
     top = [w for w, _ in words.most_common(20)]
     # append the notebook seed words, de-duplicated, preserving order
     top = list(dict.fromkeys(top + _PRACTICE_SEED))
@@ -2454,6 +2459,7 @@ _WORDSTORY_JS = r"""
    say:function(w){ w=decodeURIComponent(w).toLowerCase();
      var s=all()[w]; if(!s) return; st().stopSpeak(); st().speak(narr(stat(w),s),0.95); },
    practice:function(w){ w=decodeURIComponent(w);
+     if(!st().practiceAllowed(w)){ alert('This word is excluded from practice.'); return; }
      var lw=w.toLowerCase();
      // It has attempts, so the practice table already lists it -- unless it was
      // removed from there once. Lift it back out rather than sending him to a

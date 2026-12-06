@@ -18,6 +18,7 @@ process.stdin.on('end',async()=>{
     play(){plays++;return this.rejectPlay?Promise.reject(Error('gesture')):Promise.resolve();}});
   const doc={getElementById:id=>el[id]||null,addEventListener:(name,fn)=>{if(name==='click')clicks.push(fn);}};
   const store={get:(k,d)=>stored[k]===undefined?d:stored[k],set:(k,v)=>stored[k]=v,
+    practiceAllowed:w=>!['ballon','ballons'].includes(w.trim().toLowerCase()),
     esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'),
     stopSpeak(){spokenStops++;},
     logScore(k,s,ph){((stored.ec_scores||(stored.ec_scores={}))[k]||((stored.ec_scores)[k]=[])).push({s,ph});}};
@@ -28,7 +29,9 @@ process.stdin.on('end',async()=>{
     addEventListener:(name,fn)=>{if(name==='load')load=fn;},
     URL:{createObjectURL:()=> 'blob:clip-'+plays,revokeObjectURL:u=>revoked.push(u)},
     fetch:(url,opts)=>new Promise(resolve=>requests.push({url,opts,resolve}))};
+  stored.pw_custom=[' Ballon ', 'BALLONS'];
   ctx.window=ctx;vm.runInNewContext(source,ctx);load();
+  assert(!/\bballons?\b/i.test(el['pw-body'].innerHTML));
   const tick=()=>new Promise(r=>setImmediate(r));
   function button(cls,word){return {getAttribute:()=>word,classList:{add(){},remove(){}}};}
   function click(cls,word,b=button(cls,word)){
