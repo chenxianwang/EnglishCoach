@@ -987,6 +987,20 @@ repository via `.gitignore`.
 
 ![Prosody meter](docs/screenshot-prosody.png)
 
+### Learning progress data
+
+Other projects can read the [weekly learning progress snapshot](docs/learning-progress.json)
+as JSON. It includes analyzed recording counts and minutes, mean speaking scores,
+and scored attempts and mean scores for single-word pronunciation, reading aloud,
+listening dictation, and vocabulary dictation. The export contains weekly aggregates
+and excludes recording titles, transcripts, exercise text, and individual attempts.
+
+In schema v1, `weeks` is ordered by `week_start` (an ISO date for Monday).
+Scores use a 0–100 scale, with `null` for metrics that have no scores that week.
+Attempts without a score are excluded from score averages. Recorded minutes use
+the durations available in the recording history, and cumulative minutes run
+through the end of each row. The final week may be partial.
+
 ## Status
 
 A working personal tool, used daily, not a packaged product. The UI is one

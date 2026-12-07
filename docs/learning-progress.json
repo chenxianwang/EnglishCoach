@@ -1,0 +1,805 @@
+{
+  "schema_version": 1,
+  "weeks": [
+    {
+      "week_start": "2026-06-22",
+      "speaking": {
+        "recordings": 2,
+        "scored_recordings": 2,
+        "recordings_with_duration": 0,
+        "recorded_minutes": 0.0,
+        "cumulative_recorded_minutes": 0.0,
+        "mean_scores": {
+          "pronunciation": 71,
+          "accuracy": 75.5,
+          "fluency": 80,
+          "prosody": 57
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    },
+    {
+      "week_start": "2026-06-29",
+      "speaking": {
+        "recordings": 0,
+        "scored_recordings": 0,
+        "recordings_with_duration": 0,
+        "recorded_minutes": 0.0,
+        "cumulative_recorded_minutes": 0.0,
+        "mean_scores": {
+          "pronunciation": null,
+          "accuracy": null,
+          "fluency": null,
+          "prosody": null
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    },
+    {
+      "week_start": "2026-07-06",
+      "speaking": {
+        "recordings": 0,
+        "scored_recordings": 0,
+        "recordings_with_duration": 0,
+        "recorded_minutes": 0.0,
+        "cumulative_recorded_minutes": 0.0,
+        "mean_scores": {
+          "pronunciation": null,
+          "accuracy": null,
+          "fluency": null,
+          "prosody": null
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    },
+    {
+      "week_start": "2026-07-13",
+      "speaking": {
+        "recordings": 0,
+        "scored_recordings": 0,
+        "recordings_with_duration": 0,
+        "recorded_minutes": 0.0,
+        "cumulative_recorded_minutes": 0.0,
+        "mean_scores": {
+          "pronunciation": null,
+          "accuracy": null,
+          "fluency": null,
+          "prosody": null
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    },
+    {
+      "week_start": "2026-07-20",
+      "speaking": {
+        "recordings": 12,
+        "scored_recordings": 12,
+        "recordings_with_duration": 10,
+        "recorded_minutes": 18.57,
+        "cumulative_recorded_minutes": 18.57,
+        "mean_scores": {
+          "pronunciation": 73.5,
+          "accuracy": 80.75,
+          "fluency": 82.42,
+          "prosody": 56.25
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    },
+    {
+      "week_start": "2026-07-27",
+      "speaking": {
+        "recordings": 19,
+        "scored_recordings": 19,
+        "recordings_with_duration": 19,
+        "recorded_minutes": 71.02,
+        "cumulative_recorded_minutes": 89.58,
+        "mean_scores": {
+          "pronunciation": 73.79,
+          "accuracy": 79,
+          "fluency": 81.58,
+          "prosody": 59.11
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 335,
+        "mean_score": 88.78
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 4,
+        "mean_score": 92.75
+      },
+      "listening_dictation": {
+        "scored_attempts": 87,
+        "mean_score": 92.29
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    },
+    {
+      "week_start": "2026-08-03",
+      "speaking": {
+        "recordings": 14,
+        "scored_recordings": 14,
+        "recordings_with_duration": 14,
+        "recorded_minutes": 104.78,
+        "cumulative_recorded_minutes": 194.36,
+        "mean_scores": {
+          "pronunciation": 74.71,
+          "accuracy": 81,
+          "fluency": 82.07,
+          "prosody": 60.64
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 725,
+        "mean_score": 91.94
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 4,
+        "mean_score": 93.5
+      },
+      "listening_dictation": {
+        "scored_attempts": 219,
+        "mean_score": 94.42
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    },
+    {
+      "week_start": "2026-08-10",
+      "speaking": {
+        "recordings": 14,
+        "scored_recordings": 14,
+        "recordings_with_duration": 14,
+        "recorded_minutes": 40.24,
+        "cumulative_recorded_minutes": 234.6,
+        "mean_scores": {
+          "pronunciation": 73.5,
+          "accuracy": 84.79,
+          "fluency": 79.5,
+          "prosody": 55.93
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 1240,
+        "mean_score": 88.35
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 2,
+        "mean_score": 93.5
+      },
+      "listening_dictation": {
+        "scored_attempts": 231,
+        "mean_score": 91.81
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    },
+    {
+      "week_start": "2026-08-17",
+      "speaking": {
+        "recordings": 17,
+        "scored_recordings": 17,
+        "recordings_with_duration": 17,
+        "recorded_minutes": 51.44,
+        "cumulative_recorded_minutes": 286.05,
+        "mean_scores": {
+          "pronunciation": 73.24,
+          "accuracy": 85.41,
+          "fluency": 80.24,
+          "prosody": 54.76
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 523,
+        "mean_score": 85.52
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 256,
+        "mean_score": 91.65
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    },
+    {
+      "week_start": "2026-08-24",
+      "speaking": {
+        "recordings": 17,
+        "scored_recordings": 17,
+        "recordings_with_duration": 17,
+        "recorded_minutes": 38.2,
+        "cumulative_recorded_minutes": 324.25,
+        "mean_scores": {
+          "pronunciation": 68.47,
+          "accuracy": 77.29,
+          "fluency": 76.76,
+          "prosody": 53.47
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 680,
+        "mean_score": 85.77
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 304,
+        "mean_score": 91.86
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    },
+    {
+      "week_start": "2026-08-31",
+      "speaking": {
+        "recordings": 19,
+        "scored_recordings": 19,
+        "recordings_with_duration": 19,
+        "recorded_minutes": 41.29,
+        "cumulative_recorded_minutes": 365.53,
+        "mean_scores": {
+          "pronunciation": 71.68,
+          "accuracy": 82.05,
+          "fluency": 81.11,
+          "prosody": 55.05
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 1225,
+        "mean_score": 80.66
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 483,
+        "mean_score": 93.24
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    },
+    {
+      "week_start": "2026-09-07",
+      "speaking": {
+        "recordings": 18,
+        "scored_recordings": 17,
+        "recordings_with_duration": 18,
+        "recorded_minutes": 44.11,
+        "cumulative_recorded_minutes": 409.65,
+        "mean_scores": {
+          "pronunciation": 72.94,
+          "accuracy": 83.82,
+          "fluency": 78.88,
+          "prosody": 56.47
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 717,
+        "mean_score": 84.62
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 336,
+        "mean_score": 93.42
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    },
+    {
+      "week_start": "2026-09-14",
+      "speaking": {
+        "recordings": 10,
+        "scored_recordings": 10,
+        "recordings_with_duration": 10,
+        "recorded_minutes": 22.76,
+        "cumulative_recorded_minutes": 432.4,
+        "mean_scores": {
+          "pronunciation": 72.3,
+          "accuracy": 82,
+          "fluency": 79.1,
+          "prosody": 58.1
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 468,
+        "mean_score": 84.34
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 420,
+        "mean_score": 94.07
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 8,
+        "mean_score": 70.12
+      }
+    },
+    {
+      "week_start": "2026-09-21",
+      "speaking": {
+        "recordings": 6,
+        "scored_recordings": 5,
+        "recordings_with_duration": 6,
+        "recorded_minutes": 11.93,
+        "cumulative_recorded_minutes": 444.33,
+        "mean_scores": {
+          "pronunciation": 73.4,
+          "accuracy": 85.2,
+          "fluency": 83.8,
+          "prosody": 54
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 80,
+        "mean_score": 88.7
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    },
+    {
+      "week_start": "2026-09-28",
+      "speaking": {
+        "recordings": 7,
+        "scored_recordings": 7,
+        "recordings_with_duration": 7,
+        "recorded_minutes": 17.62,
+        "cumulative_recorded_minutes": 461.95,
+        "mean_scores": {
+          "pronunciation": 73.14,
+          "accuracy": 82.86,
+          "fluency": 82,
+          "prosody": 57.71
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 383,
+        "mean_score": 83.44
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 438,
+        "mean_score": 92.27
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 9,
+        "mean_score": 85.78
+      }
+    },
+    {
+      "week_start": "2026-10-05",
+      "speaking": {
+        "recordings": 6,
+        "scored_recordings": 6,
+        "recordings_with_duration": 6,
+        "recorded_minutes": 17.26,
+        "cumulative_recorded_minutes": 479.21,
+        "mean_scores": {
+          "pronunciation": 74.5,
+          "accuracy": 85.83,
+          "fluency": 81.17,
+          "prosody": 57.33
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 201,
+        "mean_score": 78.24
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 272,
+        "mean_score": 93.36
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 33,
+        "mean_score": 84.67
+      }
+    },
+    {
+      "week_start": "2026-10-12",
+      "speaking": {
+        "recordings": 7,
+        "scored_recordings": 7,
+        "recordings_with_duration": 7,
+        "recorded_minutes": 17.89,
+        "cumulative_recorded_minutes": 497.1,
+        "mean_scores": {
+          "pronunciation": 73.86,
+          "accuracy": 82.86,
+          "fluency": 81.14,
+          "prosody": 57.57
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 222,
+        "mean_score": 83.41
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 190,
+        "mean_score": 94.08
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 120,
+        "mean_score": 74.32
+      }
+    },
+    {
+      "week_start": "2026-10-19",
+      "speaking": {
+        "recordings": 7,
+        "scored_recordings": 7,
+        "recordings_with_duration": 7,
+        "recorded_minutes": 19.46,
+        "cumulative_recorded_minutes": 516.56,
+        "mean_scores": {
+          "pronunciation": 71.57,
+          "accuracy": 85.86,
+          "fluency": 77.86,
+          "prosody": 51.57
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 561,
+        "mean_score": 80.56
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 294,
+        "mean_score": 93.86
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 106,
+        "mean_score": 68.19
+      }
+    },
+    {
+      "week_start": "2026-10-26",
+      "speaking": {
+        "recordings": 1,
+        "scored_recordings": 1,
+        "recordings_with_duration": 1,
+        "recorded_minutes": 2.75,
+        "cumulative_recorded_minutes": 519.31,
+        "mean_scores": {
+          "pronunciation": 66,
+          "accuracy": 86,
+          "fluency": 71,
+          "prosody": 41
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 139,
+        "mean_score": 92.97
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 100,
+        "mean_score": 73.61
+      }
+    },
+    {
+      "week_start": "2026-11-02",
+      "speaking": {
+        "recordings": 5,
+        "scored_recordings": 5,
+        "recordings_with_duration": 5,
+        "recorded_minutes": 12.64,
+        "cumulative_recorded_minutes": 531.95,
+        "mean_scores": {
+          "pronunciation": 67.4,
+          "accuracy": 84.6,
+          "fluency": 75.4,
+          "prosody": 45
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 551,
+        "mean_score": 77.73
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 291,
+        "mean_score": 93.88
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 143,
+        "mean_score": 65.85
+      }
+    },
+    {
+      "week_start": "2026-11-09",
+      "speaking": {
+        "recordings": 4,
+        "scored_recordings": 4,
+        "recordings_with_duration": 4,
+        "recorded_minutes": 15.08,
+        "cumulative_recorded_minutes": 547.03,
+        "mean_scores": {
+          "pronunciation": 72,
+          "accuracy": 83,
+          "fluency": 78,
+          "prosody": 56
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 611,
+        "mean_score": 79.27
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 197,
+        "mean_score": 93.55
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 243,
+        "mean_score": 73.35
+      }
+    },
+    {
+      "week_start": "2026-11-16",
+      "speaking": {
+        "recordings": 3,
+        "scored_recordings": 3,
+        "recordings_with_duration": 3,
+        "recorded_minutes": 9.1,
+        "cumulative_recorded_minutes": 556.13,
+        "mean_scores": {
+          "pronunciation": 72.33,
+          "accuracy": 83.33,
+          "fluency": 81.33,
+          "prosody": 53
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 332,
+        "mean_score": 77.19
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 1,
+        "mean_score": 96
+      },
+      "listening_dictation": {
+        "scored_attempts": 203,
+        "mean_score": 93.9
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 272,
+        "mean_score": 69.96
+      }
+    },
+    {
+      "week_start": "2026-11-23",
+      "speaking": {
+        "recordings": 2,
+        "scored_recordings": 2,
+        "recordings_with_duration": 2,
+        "recorded_minutes": 7.21,
+        "cumulative_recorded_minutes": 563.34,
+        "mean_scores": {
+          "pronunciation": 72,
+          "accuracy": 82,
+          "fluency": 78.5,
+          "prosody": 55.5
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 68,
+        "mean_score": 82.66
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 213,
+        "mean_score": 93.51
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 232,
+        "mean_score": 74.87
+      }
+    },
+    {
+      "week_start": "2026-11-30",
+      "speaking": {
+        "recordings": 3,
+        "scored_recordings": 3,
+        "recordings_with_duration": 3,
+        "recorded_minutes": 9.16,
+        "cumulative_recorded_minutes": 572.5,
+        "mean_scores": {
+          "pronunciation": 70,
+          "accuracy": 78,
+          "fluency": 75.67,
+          "prosody": 58.33
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 182,
+        "mean_score": 83.68
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 247,
+        "mean_score": 93.53
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 184,
+        "mean_score": 72.43
+      }
+    },
+    {
+      "week_start": "2026-12-07",
+      "speaking": {
+        "recordings": 0,
+        "scored_recordings": 0,
+        "recordings_with_duration": 0,
+        "recorded_minutes": 0.0,
+        "cumulative_recorded_minutes": 572.5,
+        "mean_scores": {
+          "pronunciation": null,
+          "accuracy": null,
+          "fluency": null,
+          "prosody": null
+        }
+      },
+      "word_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "reading_pronunciation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      },
+      "listening_dictation": {
+        "scored_attempts": 104,
+        "mean_score": 93.26
+      },
+      "vocabulary_dictation": {
+        "scored_attempts": 0,
+        "mean_score": null
+      }
+    }
+  ]
+}
